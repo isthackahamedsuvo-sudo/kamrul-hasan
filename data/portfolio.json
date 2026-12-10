@@ -1,0 +1,159 @@
+{
+  "categories": [
+    {
+      "id": "all",
+      "label": "All Work"
+    },
+    {
+      "id": "branding",
+      "label": "Brand Identity"
+    },
+    {
+      "id": "campaign",
+      "label": "Social & Campaign"
+    },
+    {
+      "id": "print",
+      "label": "Print & Editorial"
+    },
+    {
+      "id": "motion",
+      "label": "Motion & VFX"
+    },
+    {
+      "id": "uiux",
+      "label": "UI Visuals"
+    },
+    {
+      "id": "mentorship",
+      "label": "Mentorship"
+    }
+  ],
+  "items": [
+    {
+      "id": "brand-identity",
+      "category": "branding",
+      "badge": "BRAND IDENTITY",
+      "platform": "Logo & Visual Identity System",
+      "headline": "Complete Brand Identity, Vector Logo Suite & Color Guidelines",
+      "context": "Commercial & Institutional Branding (2021–Present)",
+      "overview": "Developed cohesive visual brand identities from initial concept sketches to scalable vector logo suites, typography hierarchies, and color psychology palettes.",
+      "deliverables": [
+        "Primary logomark, wordmark, monogram, and monochrome variants",
+        "Brand color palette (HEX/RGB/CMYK) and typography pairing guide",
+        "Stationery, social avatars, and brand presentation templates"
+      ],
+      "tools": [
+        "Adobe Illustrator",
+        "Vector Illustration",
+        "Color Theory",
+        "Brand Guidelines"
+      ],
+      "graphic": "\n          <div class=\"h-44 rounded-2xl bg-gradient-to-br from-indigo-50 via-violet-50 to-white border border-indigo-100 p-4 flex flex-col justify-between relative overflow-hidden\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-wider text-slate-700 shadow-2xs\">BRAND IDENTITY</span>\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold text-brand-indigo shadow-2xs\">Vector SVG/EPS</span>\n            </div>\n            <div class=\"flex items-center justify-center gap-3 pt-2\">\n              <div class=\"w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-indigo to-brand-violet text-white flex items-center justify-center font-display font-extrabold text-xl shadow-md\">\n                Aa\n              </div>\n              <div class=\"space-y-1.5\">\n                <div class=\"flex gap-1.5\">\n                  <span class=\"w-6 h-6 rounded-lg bg-brand-indigo\"></span>\n                  <span class=\"w-6 h-6 rounded-lg bg-rose-500\"></span>\n                  <span class=\"w-6 h-6 rounded-lg bg-amber-400\"></span>\n                  <span class=\"w-6 h-6 rounded-lg bg-slate-900\"></span>\n                </div>\n                <div class=\"bg-white px-3 py-1.5 rounded-lg border border-indigo-100 text-[11px] font-bold text-slate-700\">\n                  Grid &bull; Typography &bull; Identity\n                </div>\n              </div>\n            </div>\n          </div>\n        "
+    },
+    {
+      "id": "social-campaign",
+      "category": "campaign",
+      "badge": "CAMPAIGN GRAPHICS",
+      "platform": "Social Media & Promotional Visuals",
+      "headline": "Multi-Platform Marketing Creatives & Brand Campaign Kits",
+      "context": "1idea Digital • Panthapath, Dhaka (2021–2023)",
+      "overview": "Designed high-impact social media visuals, promotional posters, and digital campaign banners aligned with agency client brand messaging.",
+      "deliverables": [
+        "Social media post series, carousel layouts, and promotional banners",
+        "Consistent visual templates tailored for multi-channel digital marketing",
+        "Photo retouching, compositing, and AI-assisted visual enhancements"
+      ],
+      "tools": [
+        "Adobe Photoshop",
+        "Adobe Illustrator",
+        "Content Marketing",
+        "AI Design Tools"
+      ],
+      "graphic": "\n          <div class=\"h-44 rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50 to-white border border-rose-100 p-4 flex flex-col justify-between relative overflow-hidden\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-wider text-slate-700 shadow-2xs\">SOCIAL &amp; ADS</span>\n              <span class=\"inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[10px] font-bold text-rose-600 shadow-2xs\">\n                Campaign Kit\n              </span>\n            </div>\n            <div class=\"grid grid-cols-3 gap-2 pt-2\">\n              <div class=\"bg-white rounded-xl p-2.5 border border-rose-100 shadow-2xs space-y-1.5\">\n                <div class=\"h-10 rounded-lg bg-gradient-to-tr from-rose-500 to-amber-400\"></div>\n                <div class=\"h-2 w-3/4 rounded bg-slate-800\"></div>\n                <div class=\"h-1.5 w-1/2 rounded bg-slate-300\"></div>\n              </div>\n              <div class=\"bg-slate-900 rounded-xl p-2.5 text-white shadow-sm space-y-1.5\">\n                <div class=\"h-10 rounded-lg bg-gradient-to-tr from-brand-indigo to-cyan-400\"></div>\n                <div class=\"h-2 w-4/5 rounded bg-white\"></div>\n                <div class=\"h-1.5 w-1/2 rounded bg-slate-500\"></div>\n              </div>\n              <div class=\"bg-white rounded-xl p-2.5 border border-rose-100 shadow-2xs space-y-1.5\">\n                <div class=\"h-10 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-300\"></div>\n                <div class=\"h-2 w-3/4 rounded bg-slate-800\"></div>\n                <div class=\"h-1.5 w-1/2 rounded bg-slate-300\"></div>\n              </div>\n            </div>\n          </div>\n        "
+    },
+    {
+      "id": "print-editorial",
+      "category": "print",
+      "badge": "PRINT & EDITORIAL",
+      "platform": "Brochures, Flyers & Event Collateral",
+      "headline": "Institutional Publications, Event Standees & Client Decks",
+      "context": "Daffodil Polytechnic & Agency Clients",
+      "overview": "Designed structured multi-page brochures, promotional flyers, event branding collateral, and polished client presentation documents.",
+      "deliverables": [
+        "Print-ready brochures, academic event banners, and promotional flyers",
+        "Clean grid-based editorial layouts and presentation decks",
+        "CMYK color calibration, bleed setup, and press-ready PDF exports"
+      ],
+      "tools": [
+        "Adobe Illustrator",
+        "Print Layout",
+        "Editorial Grid",
+        "Client Presentations"
+      ],
+      "graphic": "\n          <div class=\"h-44 rounded-2xl bg-gradient-to-br from-violet-50 via-purple-50 to-white border border-violet-100 p-4 flex flex-col justify-between relative overflow-hidden\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-wider text-slate-700 shadow-2xs\">PRINT &amp; LAYOUT</span>\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold text-violet-600 shadow-2xs\">CMYK 300 DPI</span>\n            </div>\n            <div class=\"flex items-end justify-center gap-2 pt-3\">\n              <div class=\"w-24 h-24 rounded-xl bg-white border border-violet-100 p-2.5 shadow-2xs space-y-1.5 -rotate-3\">\n                <div class=\"h-2.5 w-2/3 rounded bg-brand-violet\"></div>\n                <div class=\"h-1.5 w-full rounded bg-slate-200\"></div>\n                <div class=\"h-1.5 w-5/6 rounded bg-slate-200\"></div>\n                <div class=\"h-6 w-full rounded bg-violet-100 mt-1\"></div>\n              </div>\n              <div class=\"w-24 h-24 rounded-xl bg-white border border-violet-100 p-2.5 shadow-sm space-y-1.5 rotate-3\">\n                <div class=\"h-8 w-full rounded bg-gradient-to-r from-brand-indigo to-brand-violet\"></div>\n                <div class=\"h-2 w-3/4 rounded bg-slate-800\"></div>\n                <div class=\"h-1.5 w-full rounded bg-slate-200\"></div>\n              </div>\n            </div>\n          </div>\n        "
+    },
+    {
+      "id": "motion-graphics",
+      "category": "motion",
+      "badge": "MOTION & VFX",
+      "platform": "Motion Graphics & Video Editing",
+      "headline": "Animated Brand Promos, Kinetic Typography & VFX Reels",
+      "context": "1idea Digital • Multi-Platform Campaigns",
+      "overview": "Produced engaging motion graphics, animated brand storytelling, visual effects compositing, and commercial video edits across digital platforms.",
+      "deliverables": [
+        "Animated logo intros, kinetic typography, and social promo reels",
+        "Commercial video editing, color grading, and visual effects",
+        "Multi-format exports optimized for web and social campaigns"
+      ],
+      "tools": [
+        "Motion Graphics",
+        "Visual Effects",
+        "Video Editing",
+        "Adobe Creative Suite"
+      ],
+      "graphic": "\n          <div class=\"h-44 rounded-2xl bg-slate-950 border border-slate-800 p-4 flex flex-col justify-between relative overflow-hidden\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold uppercase tracking-wider text-white\">MOTION &amp; VFX</span>\n              <span class=\"text-[10px] font-bold text-cyan-400\">60 FPS Reel</span>\n            </div>\n            <div class=\"flex items-center justify-between gap-4 pt-2\">\n              <div class=\"w-20 h-24 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0\">\n                <div class=\"w-8 h-8 rounded-full bg-gradient-to-tr from-rose-500 to-cyan-400 flex items-center justify-center text-white\">\n                  <svg class=\"w-3.5 h-3.5 ml-0.5\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><polygon points=\"5 3 19 12 5 21 5 3\"/></svg>\n                </div>\n              </div>\n              <div class=\"flex items-end gap-1.5 h-20 flex-1 justify-end\">\n                <span class=\"w-2 h-8 rounded-full bg-gradient-to-t from-rose-500 to-cyan-400\"></span>\n                <span class=\"w-2 h-14 rounded-full bg-gradient-to-t from-rose-500 to-cyan-400\"></span>\n                <span class=\"w-2 h-20 rounded-full bg-gradient-to-t from-rose-500 to-cyan-400\"></span>\n                <span class=\"w-2 h-12 rounded-full bg-gradient-to-t from-rose-500 to-cyan-400\"></span>\n                <span class=\"w-2 h-16 rounded-full bg-gradient-to-t from-rose-500 to-cyan-400\"></span>\n              </div>\n            </div>\n          </div>\n        "
+    },
+    {
+      "id": "ui-visuals",
+      "category": "uiux",
+      "badge": "UI VISUAL DESIGN",
+      "platform": "Web & Mobile Interface Design",
+      "headline": "Responsive Web Pages & Mobile App Interface Systems",
+      "context": "1idea Digital • Collaborating with Developers",
+      "overview": "Designed clean, user-centered web pages and mobile UI layouts with consistent visual hierarchy and developer-ready components.",
+      "deliverables": [
+        "Wireframes, interactive prototypes, and high-fidelity UI screens",
+        "Responsive web layouts and mobile app design systems",
+        "Usability-focused visual hierarchy and asset handoff"
+      ],
+      "tools": [
+        "UI/UX Design",
+        "Wireframing",
+        "Prototyping",
+        "UX Research"
+      ],
+      "graphic": "\n          <div class=\"h-44 rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50 to-white border border-blue-100 p-4 flex flex-col justify-between relative overflow-hidden\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-wider text-slate-700 shadow-2xs\">UI VISUALS</span>\n              <span class=\"inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[10px] font-bold text-emerald-600 shadow-2xs\">\n                <span class=\"w-2 h-2 rounded-full bg-emerald-500\"></span> Responsive UI\n              </span>\n            </div>\n            <div class=\"grid grid-cols-12 gap-2.5 items-end pt-3\">\n              <div class=\"col-span-7 bg-white rounded-xl p-2.5 shadow-2xs border border-slate-100 space-y-1.5\">\n                <div class=\"flex gap-1\"><span class=\"w-1.5 h-1.5 rounded-full bg-rose-400\"></span><span class=\"w-1.5 h-1.5 rounded-full bg-amber-400\"></span><span class=\"w-1.5 h-1.5 rounded-full bg-emerald-400\"></span></div>\n                <div class=\"h-2.5 w-3/4 rounded bg-indigo-500/80\"></div>\n                <div class=\"h-2 w-full rounded bg-slate-200\"></div>\n                <div class=\"h-2 w-2/3 rounded bg-slate-200\"></div>\n              </div>\n              <div class=\"col-span-5 bg-slate-900 rounded-xl p-2.5 text-white space-y-1.5 shadow-sm\">\n                <div class=\"h-2 w-1/2 rounded bg-indigo-400\"></div>\n                <div class=\"h-6 rounded-lg bg-indigo-500/30 border border-indigo-400/30\"></div>\n                <div class=\"h-2 w-3/4 rounded bg-slate-600\"></div>\n              </div>\n            </div>\n          </div>\n        "
+    },
+    {
+      "id": "mentorship-dept",
+      "category": "mentorship",
+      "badge": "DESIGN LEADERSHIP",
+      "platform": "Daffodil Polytechnic Institute",
+      "headline": "Graphic Design Curriculum, Workshops & Freelance Incubation",
+      "context": "Acting Head & Instructor (2023–Present)",
+      "overview": "Leading the Graphic Design Technology Department, modernizing syllabi, and training students in vector design, AI tools, pricing, and portfolio creation.",
+      "deliverables": [
+        "Industry-aligned curriculum updates and hands-on design workshops",
+        "NSDA Level-3 aligned freelancing and client communication training",
+        "Winner of the 2023 DPI Principal Award for academic leadership"
+      ],
+      "tools": [
+        "Graphic Design Pedagogy",
+        "Portfolio Mentorship",
+        "NSDA L-3 Standards"
+      ],
+      "graphic": "\n          <div class=\"h-44 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-white border border-emerald-100 p-4 flex flex-col justify-between\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-wider text-slate-700 shadow-2xs\">MENTORSHIP</span>\n              <span class=\"px-2.5 py-1 rounded-full bg-amber-100 text-[10px] font-bold text-amber-800\">Principal Award</span>\n            </div>\n            <div class=\"bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs space-y-2\">\n              <div class=\"flex items-center justify-between text-xs font-bold text-slate-800\">\n                <span>Graphic Design Technology</span>\n                <span class=\"text-emerald-600\">Acting Head</span>\n              </div>\n              <div class=\"w-full h-2 rounded-full bg-slate-100 overflow-hidden\">\n                <div class=\"w-4/5 h-full bg-emerald-500 rounded-full\"></div>\n              </div>\n              <div class=\"text-[11px] text-slate-500\">Branding &bull; Visual Comm. &bull; Freelancing</div>\n            </div>\n          </div>\n        "
+    }
+  ]
+}
