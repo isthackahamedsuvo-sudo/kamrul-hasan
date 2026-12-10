@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portfolio Admin</title><link rel="stylesheet" href="admin.css"><meta name="robots" content="noindex"></head>
+<body><div class="app">
+<aside><div class="brand"><div class="logo">K</div>Portfolio Admin</div>
+  <nav><a class="active">Dashboard</a><a href="../" target="_blank">View website ↗</a></nav><div class="spacer"></div>
+  <button class="alt" id="logout">Sign out</button></aside>
+<div><div class="top"><h2>Dashboard</h2><button id="save">Publish changes</button></div>
+<div class="content">
+  <div class="stats" id="stats"></div>
+  <div class="card"><h3>Projects <button class="alt sm" id="addItem">+ Add project</button></h3><div id="list"></div></div>
+  <div class="card" id="editor" style="display:none"></div>
+  <div class="card"><h3>Filter categories <button class="alt sm" id="addCat">+ Add category</button></h3><div id="cats"></div></div>
+</div></div></div>
+<div id="toast"></div>
+<script src="../js/admin/auth.js"></script><script src="../js/admin/github.js"></script>
+<script src="../js/admin/projects.js"></script><script src="../js/admin/admin.js"></script>
+</body></html>
