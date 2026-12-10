@@ -1,19 +1,22 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Portfolio Admin</title><link rel="stylesheet" href="admin.css"><meta name="robots" content="noindex"></head>
+<title>Portfolio Admin</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="theme.css"><meta name="robots" content="noindex"></head>
 <body><div class="app">
-<aside><div class="brand"><div class="logo">K</div>Portfolio Admin</div>
-  <nav><a class="active">Dashboard</a><a href="../" target="_blank">View website ↗</a></nav><div class="spacer"></div>
-  <button class="alt" id="logout">Sign out</button></aside>
+<aside><div class="brand"><div class="logo">K</div><div>Md. Kamrul Hasan<br><small>Admin</small></div></div>
+  <h4>Work</h4><nav><a class="active" href="#projects">Projects</a><a href="#categories">Categories</a></nav>
+  <h4>Pages</h4><nav id="pages"></nav><div class="spacer"></div>
+  <nav><a href="../" target="_blank">View site ↗</a></nav><button class="alt" id="logout">Sign out</button></aside>
 <div><div class="top"><h2>Dashboard</h2><button id="save">Publish changes</button></div>
 <div class="content">
   <div class="stats" id="stats"></div>
-  <div class="card"><h3>Projects <button class="alt sm" id="addItem">+ Add project</button></h3><div id="list"></div></div>
+  <div class="card progress" id="progress"></div>
+  <h3>Edit your site</h3><div class="tiles" id="tiles"></div>
+  <div class="card" id="projects"><h3>Projects <button id="addItem">+ New project</button></h3><div id="list"></div></div>
   <div class="card" id="editor" style="display:none"></div>
-  <div class="card"><h3>Filter categories <button class="alt sm" id="addCat">+ Add category</button></h3><div id="cats"></div></div>
-  <div class="card"><h3>Website text, images and links <button class="alt sm" id="loadSite">Edit</button></h3><div id="site"></div></div>
+  <div class="card" id="categories"><h3>Filter categories <button class="alt sm" id="addCat">+ Add category</button></h3><div id="cats"></div></div>
+  <div class="card" id="sitecard"><h3>Website text, images and links <button class="alt sm" id="loadSite">Show all</button></h3><div id="site"></div></div>
 </div></div></div>
 <div id="toast"></div>
 <script src="../js/admin/auth.js"></script><script src="../js/admin/github.js"></script>
-<script src="../js/admin/projects.js"></script><script src="../js/admin/extra.js"></script><script src="../js/admin/admin.js"></script>
+<script src="../js/admin/projects.js"></script><script src="../js/admin/extra.js"></script><script src="../js/admin/dashboard.js"></script><script src="../js/admin/admin.js"></script>
 </body></html>
