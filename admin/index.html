@@ -2,21 +2,30 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio Admin</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="theme.css"><meta name="robots" content="noindex"></head>
 <body><div class="app">
-<aside><div class="brand"><div class="logo">K</div><div>Md. Kamrul Hasan<br><small>Admin</small></div></div>
-  <h4>Work</h4><nav><a class="active" href="#projects">Projects</a><a href="#categories">Categories</a><a href="#profile">Profile &amp; CV</a></nav>
-  <h4>Pages</h4><nav id="pages"></nav><div class="spacer"></div>
-  <nav><a href="../" target="_blank">View site ↗</a></nav><button class="alt" id="logout">Sign out</button></aside>
-<div><div class="top"><h2>Dashboard</h2><button id="save">Publish changes</button></div>
+<aside><div class="brand"><div class="logo">K</div><div>Md. Kamrul Hasan<br><small>Studio admin</small></div></div>
+  <nav id="menu"><a href="#v-overview">▦ Overview</a><a href="#v-projects">▣ Projects</a><a href="#v-categories">☰ Categories</a><a href="#v-profile">◉ Profile &amp; CV</a><a href="#v-content">✎ Website content</a></nav>
+  <div class="spacer"></div>
+  <nav><a href="../" target="_blank">↗ View website</a></nav><button class="alt" id="logout">Sign out</button></aside>
+<div><div class="top"><div><h2 id="title">Overview</h2><small id="state">Loading…</small></div><button id="save">Publish changes</button></div>
 <div class="content">
-  <div class="stats" id="stats"></div>
-  <div class="card progress" id="progress"></div>
-  <h3>Edit your site</h3><div class="tiles" id="tiles"></div>
-  <div class="card" id="projects"><h3>Projects <button id="addItem">+ New project</button></h3><div id="list"></div></div>
-  <div class="card" id="editor" style="display:none"></div>
-  <div class="card" id="categories"><h3>Filter categories <button class="alt sm" id="addCat">+ Add category</button></h3><div id="cats"></div></div>
-  <div class="card" id="sitecard"><h3>Website text, images and links <button class="alt sm" id="loadSite">Show all</button></h3><div id="site"></div></div>
+  <section class="view" data-view="overview">
+    <div class="stats" id="stats"></div>
+    <div class="card progress" id="progress"></div>
+    <div class="quick"><button id="q-new">+ New project</button><button class="alt" data-go="profile">Upload photo or CV</button><button class="alt" data-go="content">Edit website text</button></div>
+  </section>
+  <section class="view" data-view="projects">
+    <div class="card" id="editor" style="display:none"></div>
+    <div class="card"><h3>All projects <button id="addItem">+ New project</button></h3><input type="search" data-search="list" placeholder="Search projects"><div id="list"></div></div>
+  </section>
+  <section class="view" data-view="categories"><div class="card"><h3>Filter categories <button class="alt sm" id="addCat">+ Add category</button></h3><div id="cats"></div></div></section>
+  <section class="view" data-view="profile"></section>
+  <section class="view" data-view="content">
+    <div class="tiles" id="tiles"></div>
+    <div class="card" id="sitecard"><h3>Text, images and links <button class="alt sm" id="loadSite">Show all</button></h3><input type="search" data-search="site" placeholder="Search website text"><div id="site"></div></div>
+  </section>
 </div></div></div>
+<nav id="pages" hidden></nav><div id="progress-anchor" hidden></div>
 <div id="toast"></div>
 <script src="../js/admin/auth.js"></script><script src="../js/admin/github.js"></script>
-<script src="../js/admin/projects.js"></script><script src="../js/admin/extra.js"></script><script src="../js/admin/dashboard.js"></script><script src="../js/admin/profile.js"></script><script src="../js/admin/admin.js"></script>
+<script src="../js/admin/projects.js"></script><script src="../js/admin/extra.js"></script><script src="../js/admin/dashboard.js"></script><script src="../js/admin/profile.js"></script><script src="../js/admin/views.js"></script><script src="../js/admin/admin.js"></script>
 </body></html>
