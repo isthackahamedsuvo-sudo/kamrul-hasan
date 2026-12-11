@@ -56,17 +56,18 @@ small,.hint{color:var(--mute);font-size:12px}
 <div id="toast" role="status"></div>
 <script>
 const TOKEN_KEY='studio_admin_token';
-let D=null, tab='header', dirty=false, busy=false;
+let D=null, tab='profile', dirty=false, busy=false;
 const $=id=>document.getElementById(id);
 const el=(t,p={})=>Object.assign(document.createElement(t),p);
 
 /* ---------- Section definitions ---------- */
 // field: [key,label,type,extra]  types: text, area, color, image, file, lines, select
+// root:true = saved at the top level of the data (photo, cv, color), which is where the live website reads them.
 const SECTIONS={
+ profile:{title:'Profile, CV & theme',root:true,fields:[['photo','Profile photo','image'],['cv','CV (PDF). Shows as the Download CV button on the site','file','application/pdf'],['color','Accent colour','color']]},
  header:{title:'Header & footer',fields:[['brand','Brand name'],['button','Button text'],['footer','Footer line']]},
  hero:{title:'Hero',fields:[['badge','Badge'],['name','Name'],['role','Role'],['description','Description','area']],
    list:{cols:[['tool','Tool']],add:'+ Add tool'}},
- profile:{title:'Profile, CV & theme',fields:[['photo','Profile photo','image'],['cv','CV (PDF)','file','application/pdf'],['accent','Accent colour','color']]},
  about:{title:'About',fields:[['heading','Heading'],['story','Story','area']],list:{cols:[['skill','Skill']],add:'+ Add skill'}},
  stats:{title:'Stat cards',list:{cols:[['value','Value'],['label','Label']],add:'+ Add card'}},
  experience:{title:'Experience',list:{cols:[['date','Date'],['title','Job title'],['company','Company'],['details','Details','area']],add:'+ Add job'}},
@@ -84,7 +85,6 @@ const SECTIONS={
 const SEED={
  header:{brand:'Kamrul Hasan',button:"Let's talk",footer:'Graphic Designer • Brand Identity • Motion Graphics'},
  hero:{badge:'Open to new projects',name:'Kamrul',role:'Graphic Designer',description:'Brand Identity, Motion Graphics & Visual Communication Specialist',rows:[{tool:'Adobe Illustrator'},{tool:'Adobe Photoshop'},{tool:'UI/UX'}]},
- profile:{photo:'',cv:'',accent:'#d1346f'},
  about:{heading:'Who I am and what I design',story:'I am Md. Kamrul Hasan Khan, a graphic designer…',rows:[{skill:'Brand Identity & Logos'},{skill:'Vector Illustration'}]},
  stats:{rows:[{value:'5+',label:'Years Experience'},{value:'147',label:'B.Sc. Credits (DIU)'},{value:'UI/UX Specialist',label:'Web & mobile interfaces'}]},
  experience:{rows:[{date:'2025 – Current',title:'Acting Head & Instructor',company:'Daffodil Polytechnic Institute',details:'Leading the department.'}]},
@@ -129,7 +129,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 function setDirty(v){dirty=v;$('state').innerHTML='<span class="dot'+(v?' dirty':'')+'"></span>'+(v?'Unsaved changes':'Saved')}
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 function rowsOf(key){const s=SECTIONS[key];if(s.src)return D[s.src];const o=D.site[key]=D.site[key]||{};return o.rows=o.rows||[]}
-function objOf(key){return D.site[key]=D.site[key]||{}}
+function objOf(key){if(SECTIONS[key].root)return D;return D.site[key]=D.site[key]||{}}
 
 async function resize(file){
   const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
@@ -164,7 +164,7 @@ function field(label,type,extra,obj,key,redraw){
       try{set(await upload(f,isImg));toast('Uploaded. Publish to save.');redraw()}catch(e){toast(e.message)}};
     l.append(i);
     if(val)l.append(el('button',{className:'ghost danger',type:'button',textContent:'Remove',onclick(ev){ev.preventDefault();set('');redraw()}}));
-  }else if(type==='color'){i=el('input',{type:'color',value:val||'#d1346f'});i.oninput=()=>set(i.value);l.append(i)}
+  }else if(type==='color'){i=el('input',{type:'color',value:/^#[0-9a-f]{6}$/i.test(val||'')?val:'#d1346f'});i.oninput=()=>set(i.value);l.append(i)}
   else if(type==='lines'){i=el('textarea',{value:Array.isArray(val)?val.join('\n'):(val||'')});i.oninput=()=>set(i.value.split('\n').map(s=>s.trim()).filter(Boolean));l.append(i)}
   else if(type==='select'){
     i=el('select');D.categories.filter(c=>c.id!=='all').forEach(c=>i.append(el('option',{value:c.id,textContent:c.label,selected:c.id===val})));
@@ -178,7 +178,7 @@ function field(label,type,extra,obj,key,redraw){
 function draw(){
   const s=SECTIONS[tab],page=$('page');
   $('title').textContent=s.title;
-  $('sub').textContent=tab==='projects'?'Add your work here. Changes go live after you publish.':'Changes go live after you publish.';
+  $('sub').textContent=tab==='profile'?'Photo, CV and colour go live on the website after you publish.':(tab==='projects'?'Add your work here. Changes go live after you publish.':'Changes go live after you publish.');
   $('menu').replaceChildren(...Object.keys(SECTIONS).map(k=>el('button',{textContent:SECTIONS[k].title,className:k===tab?'on':'',onclick(){tab=k;draw();scrollTo(0,0)}})));
   page.replaceChildren();
   if(s.fields){
