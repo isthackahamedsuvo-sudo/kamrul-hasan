@@ -91,6 +91,27 @@ function applySiteEdits({ texts = {}, images = {}, links = {} }) {
   });
 }
 
+// Profile photo, CV button, accent colour and hidden sections set in the admin panel.
+function applyProfileSettings({ photo, cv, color, hidden = [] }) {
+  if (/^https:\/\//.test(photo || '')) {
+    const show = () => {
+      document.querySelectorAll('.khk-av').forEach(e => { e.style.backgroundImage = `url("${photo}")`; e.textContent = ''; });
+      const hero = document.getElementById('hero-photo');
+      if (hero) { hero.hidden = false; hero.className = 'khk-photo'; hero.innerHTML = `<img src="${esc(photo)}" alt="Md. Kamrul Hasan Khan">`; }
+    };
+    show();
+    setTimeout(show, 1500); // the page's own photo script may run after us
+  }
+  const cta = document.querySelector('.khk-cta');
+  if (cta && /^https:\/\//.test(cv || '')) cta.insertAdjacentHTML('beforeend', `<a class="g" href="${esc(cv)}" target="_blank" rel="noopener">Download CV</a>`);
+  if (/^#[0-9a-f]{6}$/i.test(color || '')) {
+    const style = document.createElement('style');
+    style.textContent = `.text-brand-indigo,.khk-copy h1 em,.khk-stat b{color:${color}!important}.bg-brand-indigo,.khk-cta .p,.khk-chip{background:${color}!important}.khk-frame{border-color:${color}}`;
+    document.head.appendChild(style);
+  }
+  hidden.filter(id => /^[a-z]+$/.test(id)).forEach(id => document.querySelectorAll(`section#${id}, a[href="#${id}"]`).forEach(e => e.style.setProperty('display', 'none', 'important')));
+}
+
 function renderFilters(categories) {
   document.getElementById('filter-bar').innerHTML = categories.map(c => `<button data-filter="${esc(c.id)}" class="filter-btn px-4 py-2 rounded-full text-xs font-semibold transition-colors ${c.id === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:text-brand-indigo'}">${esc(c.label)}</button>`).join('');
   document.querySelectorAll('.filter-btn').forEach(btn => btn.addEventListener('click', () => setActiveFilter(btn.dataset.filter)));
@@ -102,6 +123,7 @@ async function initPortfolio() {
     if (!res || !res.ok) res = await fetch('data/portfolio.json', { cache: 'no-cache' });
     const data = await res.json();
     applySiteEdits(data);
+    applyProfileSettings(data);
     portfolioItems = data.items;
     renderFilters(data.categories);
     renderPortfolio('all');
