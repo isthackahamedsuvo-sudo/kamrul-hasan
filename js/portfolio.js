@@ -102,8 +102,12 @@ function applyProfileSettings({ photo, cv, color, hidden = [] }) {
     show();
     setTimeout(show, 1500); // the page's own photo script may run after us
   }
+  // The hero's second button is the CV download (it replaces "Let's talk").
   const cta = document.querySelector('.khk-cta');
-  if (cta && /^https:\/\//.test(cv || '')) cta.insertAdjacentHTML('beforeend', `<a class="g" href="${esc(cv)}" target="_blank" rel="noopener">Download CV</a>`);
+  if (cta) {
+    cta.querySelector('a.g')?.remove();
+    if (/^https:\/\//.test(cv || '')) cta.insertAdjacentHTML('beforeend', `<a class="g" href="${esc(cv)}" target="_blank" rel="noopener">⬇ Download CV</a>`);
+  }
   if (/^#[0-9a-f]{6}$/i.test(color || '')) {
     const style = document.createElement('style');
     style.textContent = `.text-brand-indigo,.khk-copy h1 em,.khk-stat b{color:${color}!important}.bg-brand-indigo,.khk-cta .p,.khk-chip{background:${color}!important}.khk-frame{border-color:${color}}`;
