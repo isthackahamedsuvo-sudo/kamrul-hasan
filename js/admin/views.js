@@ -1,4 +1,4 @@
-// One page per menu item, search boxes, and a live "unpublished changes" indicator.
+// One page per menu item, search boxes, a live "unpublished changes" indicator and the sidebar photo.
 document.querySelector('[data-view=profile]').appendChild(document.getElementById('profile'));
 
 function showView() {
@@ -33,8 +33,18 @@ document.querySelectorAll('[data-search]').forEach(input => {
   new MutationObserver(filter).observe(box, { childList: true });
 });
 
+// The round "K" in the sidebar becomes the profile photo.
+function showAvatar(photo) {
+  const logo = document.querySelector('.brand .logo');
+  if (logo.dataset.photo === photo) return;
+  logo.dataset.photo = photo;
+  logo.style.cssText = photo ? `width:48px;height:48px;flex-shrink:0;border-radius:50%;background:url("${encodeURI(photo)}") center 20%/cover` : '';
+  logo.textContent = photo ? '' : 'K';
+}
+
 setInterval(() => {
   if (!Store.data) return;
+  showAvatar(Store.data.photo || '');
   const dirty = snapshot() !== published;
   const state = document.getElementById('state');
   state.textContent = dirty ? '● Unpublished changes' : '✓ Everything is published';
