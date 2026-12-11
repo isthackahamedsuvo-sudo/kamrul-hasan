@@ -1,31 +1,222 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Portfolio Admin</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="theme.css"><meta name="robots" content="noindex"></head>
-<body><div class="app">
-<aside><div class="brand"><div class="logo">K</div><div>Md. Kamrul Hasan<br><small>Studio admin</small></div></div>
-  <nav id="menu"><a href="#v-overview">▦ Overview</a><a href="#v-projects">▣ Projects</a><a href="#v-categories">☰ Categories</a><a href="#v-profile">◉ Profile &amp; CV</a><a href="#v-content">✎ Website content</a></nav>
-  <div class="spacer"></div>
-  <nav><a href="../" target="_blank">↗ View website</a></nav><button class="alt" id="logout">Sign out</button></aside>
-<div><div class="top"><div><h2 id="title">Overview</h2><small id="state">Loading…</small></div><button id="save">Publish changes</button></div>
-<div class="content">
-  <section class="view" data-view="overview">
-    <div class="stats" id="stats"></div>
-    <div class="card progress" id="progress"></div>
-    <div class="quick"><button id="q-new">+ New project</button><button class="alt" data-go="profile">Upload photo or CV</button><button class="alt" data-go="content">Edit website text</button></div>
-  </section>
-  <section class="view" data-view="projects">
-    <div class="card" id="editor" style="display:none"></div>
-    <div class="card"><h3>All projects <button id="addItem">+ New project</button></h3><input type="search" data-search="list" placeholder="Search projects"><div id="list"></div></div>
-  </section>
-  <section class="view" data-view="categories"><div class="card"><h3>Filter categories <button class="alt sm" id="addCat">+ Add category</button></h3><div id="cats"></div></div></section>
-  <section class="view" data-view="profile"></section>
-  <section class="view" data-view="content">
-    <div class="tiles" id="tiles"></div>
-    <div class="card" id="sitecard"><h3>Text, images and links <button class="alt sm" id="loadSite">Show all</button></h3><input type="search" data-search="site" placeholder="Search website text"><div id="site"></div></div>
-  </section>
-</div></div></div>
-<nav id="pages" hidden></nav><div id="progress-anchor" hidden></div>
-<div id="toast"></div>
-<script src="../js/admin/auth.js"></script><script src="../js/admin/github.js"></script>
-<script src="../js/admin/projects.js"></script><script src="../js/admin/extra.js"></script><script src="../js/admin/dashboard.js"></script><script src="../js/admin/profile.js"></script><script src="../js/admin/views.js"></script><script src="../js/admin/admin.js"></script>
-</body></html>
+<title>Studio admin</title><meta name="robots" content="noindex">
+<style>
+:root{--bg:#f7f6fa;--panel:#fff;--ink:#17132b;--mute:#76718c;--line:#ebe8f2;--pink:#d1346f;--soft:#fdeef4;--ok:#1d8a5b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#100e1a;--panel:#1a1728;--ink:#f3f1fa;--mute:#9d98b3;--line:#2b2740;--soft:#36192a;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+#app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+main{padding:28px;max-width:880px;width:100%}
+button{font:700 13px system-ui;border:0;border-radius:10px;cursor:pointer;padding:10px 14px;background:var(--pink);color:#fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+nav button{display:block;width:100%;text-align:left;background:none;color:var(--mute);margin-top:3px}
+nav button.on{background:var(--soft);color:var(--pink)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+.bar h1{font-size:24px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+label{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:12px}
+input,textarea,select{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:500 14px system-ui;padding:10px}
+select option{color:#17132b}
+input[type=color]{height:44px;padding:4px;width:90px}
+textarea{min-height:84px;resize:vertical}
+.ghost{background:var(--bg);color:var(--mute);margin-right:6px;margin-top:4px}
+.danger{color:var(--pink)}
+small,.hint{color:var(--mute);font-size:12px}
+.thumb{display:block;max-width:160px;max-height:120px;border-radius:10px;margin:6px 0;border:1px solid var(--line)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
+.dot.dirty{background:var(--pink)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font:600 13px system-ui;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.show{opacity:1}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login form{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px;width:100%;max-width:380px}
+#login h1{font-size:22px;margin-bottom:4px}
+#login button{width:100%;margin-top:6px}
+.err{color:var(--pink);font-size:13px;min-height:18px;margin:8px 0}
+@media(max-width:720px){#app{grid-template-columns:1fr}aside{position:static;height:auto}nav{display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}main{padding:16px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style></head>
+<body>
+<div id="login" hidden>
+  <form id="lf"><h1>Studio admin</h1><small>Sign in to manage your portfolio</small>
+    <label style="margin-top:18px">Password<input type="password" id="pw" autocomplete="current-password" required></label>
+    <div class="err" id="lerr" role="alert"></div><button id="lbtn">Sign in</button></form>
+</div>
+<div id="app" hidden>
+  <aside><b>Studio admin</b><nav id="menu"></nav>
+    <div style="margin-top:16px"><button class="ghost" id="view">View site</button><button class="ghost" id="out">Sign out</button></div></aside>
+  <main>
+    <div class="bar"><h1 id="title"></h1><div><span id="state" class="hint"><span class="dot"></span>Saved</span> <button id="pub">Publish changes</button></div></div>
+    <small id="sub"></small><div id="page"></div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+const TOKEN_KEY='studio_admin_token';
+let D=null, tab='header', dirty=false, busy=false;
+const $=id=>document.getElementById(id);
+const el=(t,p={})=>Object.assign(document.createElement(t),p);
+
+/* ---------- Section definitions ---------- */
+// field: [key,label,type,extra]  types: text, area, color, image, file, lines, select
+const SECTIONS={
+ header:{title:'Header & footer',fields:[['brand','Brand name'],['button','Button text'],['footer','Footer line']]},
+ hero:{title:'Hero',fields:[['badge','Badge'],['name','Name'],['role','Role'],['description','Description','area']],
+   list:{cols:[['tool','Tool']],add:'+ Add tool'}},
+ profile:{title:'Profile, CV & theme',fields:[['photo','Profile photo','image'],['cv','CV (PDF)','file','application/pdf'],['accent','Accent colour','color']]},
+ about:{title:'About',fields:[['heading','Heading'],['story','Story','area']],list:{cols:[['skill','Skill']],add:'+ Add skill'}},
+ stats:{title:'Stat cards',list:{cols:[['value','Value'],['label','Label']],add:'+ Add card'}},
+ experience:{title:'Experience',list:{cols:[['date','Date'],['title','Job title'],['company','Company'],['details','Details','area']],add:'+ Add job'}},
+ education:{title:'Education',list:{cols:[['degree','Degree'],['institute','Institute and year']],add:'+ Add education'}},
+ services:{title:'Services',list:{cols:[['title','Title'],['description','Description','area']],add:'+ Add service'}},
+ process:{title:'Process',list:{cols:[['step','Step'],['description','Description','area']],add:'+ Add step'}},
+ projects:{title:'Projects',src:'items',
+   list:{cols:[['headline','Title'],['category','Category','select'],['platform','Subtitle'],['context','Where and when'],['overview','Overview','area'],['image','Project image','image'],['video','Video link'],['deliverables','What you delivered (one per line)','lines'],['tools','Tools (one per line)','lines']],
+         add:'+ Add project',make:()=>({id:'project-'+Date.now(),category:'branding',badge:'',platform:'',headline:'New project',context:'',overview:'',deliverables:[],tools:[],graphic:''})}},
+ categories:{title:'Filter categories',src:'categories',
+   list:{cols:[['label','Category name']],add:'+ Add category',make:()=>({id:'',label:''}),locked:r=>r.id==='all'}},
+ contact:{title:'Contact',fields:[['phone','Phone'],['email','Email'],['whatsapp','WhatsApp number'],['linkedin','LinkedIn'],['address','Address']]}
+};
+// Sample values taken from the preview file, used only when a section is still empty
+const SEED={
+ header:{brand:'Kamrul Hasan',button:"Let's talk",footer:'Graphic Designer • Brand Identity • Motion Graphics'},
+ hero:{badge:'Open to new projects',name:'Kamrul',role:'Graphic Designer',description:'Brand Identity, Motion Graphics & Visual Communication Specialist',rows:[{tool:'Adobe Illustrator'},{tool:'Adobe Photoshop'},{tool:'UI/UX'}]},
+ profile:{photo:'',cv:'',accent:'#d1346f'},
+ about:{heading:'Who I am and what I design',story:'I am Md. Kamrul Hasan Khan, a graphic designer…',rows:[{skill:'Brand Identity & Logos'},{skill:'Vector Illustration'}]},
+ stats:{rows:[{value:'5+',label:'Years Experience'},{value:'147',label:'B.Sc. Credits (DIU)'},{value:'UI/UX Specialist',label:'Web & mobile interfaces'}]},
+ experience:{rows:[{date:'2025 – Current',title:'Acting Head & Instructor',company:'Daffodil Polytechnic Institute',details:'Leading the department.'}]},
+ education:{rows:[{degree:'B.Sc. in Multimedia & Creative Technology',institute:'DIU, 2015–2020'}]},
+ services:{rows:[{title:'Brand Identity & Logo Design',description:'Custom vector logos.'},{title:'Motion Graphics & VFX',description:'Animated logo reveals.'}]},
+ process:{rows:[{step:'Brief & Moodboard',description:'We discuss your goals.'}]},
+ contact:{phone:'(+880) 1679028345',email:'kamrulhkhan.info@gmail.com',whatsapp:'8801679028345',linkedin:'linkedin.com/in/thekhkhan',address:'Savar, Dhaka-1340'}
+};
+
+/* ---------- API ---------- */
+const tok=()=>localStorage.getItem(TOKEN_KEY)||'';
+async function api(url,body){
+  const r=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+tok(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&url!=='/api/login'){signOut();throw new Error('Session expired. Sign in again.')}
+  if(!r.ok)throw new Error(j.error||'Request failed ('+r.status+')');
+  return j;
+}
+async function load(){
+  const j=await api('/api/data');
+  let d=j;
+  if(typeof j.text==='string')d=JSON.parse(j.text);
+  else if(j.data)d=typeof j.data==='string'?JSON.parse(j.data):j.data;
+  D=d&&typeof d==='object'?d:{};
+  D.items=D.items||[];D.site=D.site||{};
+  D.categories=D.categories&&D.categories.length?D.categories:[{id:'all',label:'All Work'}];
+  for(const k in SEED)if(!D.site[k])D.site[k]=JSON.parse(JSON.stringify(SEED[k]));
+}
+async function publish(){
+  if(busy)return;busy=true;$('pub').disabled=true;
+  try{
+    D.categories.forEach(c=>{if(!c.id)c.id=slug(c.label)||('cat-'+Date.now())});
+    await api('/api/save',{text:JSON.stringify(D,null,2)});
+    setDirty(false);toast('Published');
+  }catch(e){toast(e.message)}
+  busy=false;$('pub').disabled=false;
+}
+
+/* ---------- Helpers ---------- */
+const slug=s=>(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2600)}
+function setDirty(v){dirty=v;$('state').innerHTML='<span class="dot'+(v?' dirty':'')+'"></span>'+(v?'Unsaved changes':'Saved')}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+function rowsOf(key){const s=SECTIONS[key];if(s.src)return D[s.src];const o=D.site[key]=D.site[key]||{};return o.rows=o.rows||[]}
+function objOf(key){return D.site[key]=D.site[key]||{}}
+
+async function resize(file){
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+  const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.85).split(',')[1];
+}
+const toB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
+async function upload(file,isImage){
+  const base=slug(file.name.replace(/\.[^.]+$/,''))||'file';
+  const name=Date.now()+'-'+base+(isImage?'.jpg':'.pdf');
+  const base64=isImage?await resize(file):await toB64(file);
+  return (await api('/api/upload',{name,base64})).path;
+}
+
+/* ---------- Fields ---------- */
+function field(label,type,extra,obj,key,redraw){
+  const l=el('label',{textContent:label});let i;
+  const val=obj[key];
+  const set=v=>{obj[key]=v;setDirty(true)};
+  if(type==='image'||type==='file'){
+    const isImg=type==='image';
+    if(val){
+      if(isImg)l.append(el('img',{className:'thumb',src:val,alt:''}));
+      else l.append(el('a',{href:val,target:'_blank',textContent:'Current file',style:'display:block;margin:6px 0;color:var(--pink)'}));
+    }
+    i=el('input',{type:'file',accept:isImg?'image/*':(extra||'*/*')});
+    i.onchange=async()=>{const f=i.files[0];if(!f)return;
+      if(!isImg&&f.size>4*1024*1024){toast('File is over 4 MB. Choose a smaller PDF.');i.value='';return}
+      toast('Uploading…');
+      try{set(await upload(f,isImg));toast('Uploaded. Publish to save.');redraw()}catch(e){toast(e.message)}};
+    l.append(i);
+    if(val)l.append(el('button',{className:'ghost danger',type:'button',textContent:'Remove',onclick(ev){ev.preventDefault();set('');redraw()}}));
+  }else if(type==='color'){i=el('input',{type:'color',value:val||'#d1346f'});i.oninput=()=>set(i.value);l.append(i)}
+  else if(type==='lines'){i=el('textarea',{value:Array.isArray(val)?val.join('\n'):(val||'')});i.oninput=()=>set(i.value.split('\n').map(s=>s.trim()).filter(Boolean));l.append(i)}
+  else if(type==='select'){
+    i=el('select');D.categories.filter(c=>c.id!=='all').forEach(c=>i.append(el('option',{value:c.id,textContent:c.label,selected:c.id===val})));
+    i.onchange=()=>set(i.value);l.append(i);
+  }
+  else{i=el(type==='area'?'textarea':'input',{value:val||''});i.oninput=()=>set(i.value);l.append(i)}
+  return l;
+}
+
+/* ---------- Render ---------- */
+function draw(){
+  const s=SECTIONS[tab],page=$('page');
+  $('title').textContent=s.title;
+  $('sub').textContent=tab==='projects'?'Add your work here. Changes go live after you publish.':'Changes go live after you publish.';
+  $('menu').replaceChildren(...Object.keys(SECTIONS).map(k=>el('button',{textContent:SECTIONS[k].title,className:k===tab?'on':'',onclick(){tab=k;draw();scrollTo(0,0)}})));
+  page.replaceChildren();
+  if(s.fields){
+    const b=el('div',{className:'box'}),o=objOf(tab);
+    s.fields.forEach(([k,lab,t,x])=>b.append(field(lab,t||'text',x,o,k,draw)));
+    page.append(b);
+  }
+  if(s.list){
+    const rows=rowsOf(tab);
+    if(!rows.length)page.append(el('p',{className:'hint',textContent:'Nothing here yet. Use the button below to add the first one.',style:'margin:14px 0'}));
+    rows.forEach((row,i)=>{
+      const b=el('div',{className:'box'});
+      s.list.cols.forEach(([k,lab,t,x])=>b.append(field(lab,t||'text',x,row,k,draw)));
+      const act=(t,fn,cls='')=>b.append(el('button',{className:'ghost '+cls,type:'button',textContent:t,onclick(){fn();setDirty(true);draw()}}));
+      if(i>0)act('↑ Up',()=>rows.splice(i-1,0,...rows.splice(i,1)));
+      if(i<rows.length-1)act('↓ Down',()=>rows.splice(i+1,0,...rows.splice(i,1)));
+      if(!(s.list.locked&&s.list.locked(row)))act('Delete',()=>{if(confirm('Delete this item?'))rows.splice(i,1)},'danger');
+      page.append(b);
+    });
+    page.append(el('button',{textContent:s.list.add,onclick(){rows.push(s.list.make?s.list.make():Object.fromEntries(s.list.cols.map(c=>[c[0],''])));setDirty(true);draw()}}));
+  }
+}
+
+/* ---------- Auth ---------- */
+function signOut(){localStorage.removeItem(TOKEN_KEY);D=null;$('app').hidden=true;$('login').hidden=false;$('pw').value=''}
+async function start(){
+  $('login').hidden=true;
+  try{await load();$('app').hidden=false;draw();setDirty(false)}
+  catch(e){if(!tok()){$('login').hidden=false}else{$('lerr').textContent=e.message;$('login').hidden=false}}
+}
+$('lf').onsubmit=async e=>{
+  e.preventDefault();$('lerr').textContent='';$('lbtn').disabled=true;
+  try{const j=await api('/api/login',{password:$('pw').value});localStorage.setItem(TOKEN_KEY,j.token);await start()}
+  catch(err){$('lerr').textContent=err.message}
+  $('lbtn').disabled=false;
+};
+$('pub').onclick=publish;
+$('out').onclick=()=>{if(!dirty||confirm('You have unpublished changes. Sign out anyway?'))signOut()};
+$('view').onclick=()=>window.open('../','_blank');
+if(tok())start();else $('login').hidden=false;
+</script></body></html>
