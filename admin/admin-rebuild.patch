@@ -1,0 +1,2566 @@
+From 4ad44b45eacd24d158c2305aa6071d0e3f0a8afd Mon Sep 17 00:00:00 2001
+From: Portfolio update <update@example.com>
+Date: Fri, 11 Dec 2026 06:24:37 +0000
+Subject: [PATCH] Admin rebuild: live preview, Supabase-only publishing,
+ data-driven site
+
+---
+ README.md             |  41 ++++-
+ admin/admin.css       | 191 +++++++++++++++++----
+ admin/index.html      | 254 +++++-----------------------
+ admin/theme.css       |  32 ----
+ api/_util.js          |  44 -----
+ api/data.js           |   5 -
+ api/login.js          |   7 -
+ api/portfolio.js      |  14 +-
+ api/save.js           |   8 -
+ api/upload.js         |  11 --
+ data/portfolio.json   | 187 ++++++++++++++++++++-
+ index.html            |  72 +-------
+ js/admin/admin.js     |  47 ------
+ js/admin/app.js       | 376 ++++++++++++++++++++++++++++++++++++++++++
+ js/admin/auth.js      |  18 +-
+ js/admin/config.js    |   4 +
+ js/admin/dashboard.js |  53 ------
+ js/admin/extra.js     |  56 -------
+ js/admin/github.js    |  40 -----
+ js/admin/profile.js   |  34 ----
+ js/admin/projects.js  |  68 --------
+ js/admin/schema.js    | 104 ++++++++++++
+ js/admin/store.js     |  67 ++++++++
+ js/admin/views.js     |  52 ------
+ js/portfolio.js       | 142 +++++++++-------
+ js/site.js            | 205 +++++++++++++++++++++++
+ login/index.html      |  38 +++--
+ package.json          |   2 +-
+ supabase/setup.sql    |  37 +++++
+ 29 files changed, 1347 insertions(+), 862 deletions(-)
+ delete mode 100644 admin/theme.css
+ delete mode 100644 api/_util.js
+ delete mode 100644 api/data.js
+ delete mode 100644 api/login.js
+ delete mode 100644 api/save.js
+ delete mode 100644 api/upload.js
+ delete mode 100644 js/admin/admin.js
+ create mode 100644 js/admin/app.js
+ create mode 100644 js/admin/config.js
+ delete mode 100644 js/admin/dashboard.js
+ delete mode 100644 js/admin/extra.js
+ delete mode 100644 js/admin/github.js
+ delete mode 100644 js/admin/profile.js
+ delete mode 100644 js/admin/projects.js
+ create mode 100644 js/admin/schema.js
+ create mode 100644 js/admin/store.js
+ delete mode 100644 js/admin/views.js
+ create mode 100644 js/site.js
+ create mode 100644 supabase/setup.sql
+
+diff --git a/README.md b/README.md
+index f37642a..ffb810f 100644
+--- a/README.md
++++ b/README.md
+@@ -1,2 +1,39 @@
+-# kamrul-hasan
+-Portfolio website for Md. Kamrul Hasan Khan (Vercel + Blob admin)
++# Md. Kamrul Hasan Khan — portfolio
++
++A static portfolio site (Vercel) with a Supabase-backed admin panel.
++Everything you see on the website comes from one record in the database, so **whatever you publish in the admin appears on the site immediately**.
++
++## How it works
++
++```
++Admin (/admin)  ──Publish──▶  Supabase (table "portfolio", row 1; bucket "media")
++                                        │
++Website (/)  ◀── /api/portfolio ────────┘   (read on every page load, never cached)
++```
++
++- `index.html` + `js/site.js` + `js/portfolio.js` — the website. Every section (header, hero, about, experience, education, services, process, projects, contact, footer) is drawn from the data.
++- `data/portfolio.json` — default content, used until the first Publish and to fill in any missing section.
++- `admin/`, `login/`, `js/admin/` — the admin panel (no build step).
++- `api/portfolio.js` — public read endpoint.
++- `supabase/setup.sql` — database tables, storage bucket and security rules.
++
++## One-time setup
++
++1. Supabase → **SQL Editor** → paste `supabase/setup.sql` → Run.
++2. Supabase → **Authentication → Users** → create your admin user (email + password).
++3. Make it an admin: run the last line of `setup.sql` (the commented `update auth.users …`) with your email.
++4. Open `/login/`, sign in, edit, press **Publish**.
++
++No environment variables are needed. (Optional: `SUPABASE_URL`, `SUPABASE_ANON_KEY` on Vercel to override the defaults in `api/portfolio.js` and `js/admin/config.js`.)
++
++## Using the admin
++
++- Left: pages (Hero, About, Services, Projects, Contact…). Right: **live preview** of your unsaved draft (desktop/tablet/mobile).
++- **Publish** (or Ctrl/⌘ + S) pushes the draft to the website. **Discard** throws the draft away.
++- Unpublished work is kept in the browser and offered back if the tab closes.
++- Projects can be reordered, duplicated, hidden or deleted; sections can be switched off under *Profile & theme*.
++- *Settings & backup* downloads or restores a JSON backup.
++
++## Security
++
++Only users with `app_metadata.role = "admin"` can write: this is enforced by the database rules in `supabase/setup.sql`, not just by the admin page. The publishable key in the repo is public by design.
+diff --git a/admin/admin.css b/admin/admin.css
+index b9ec64e..5ea2f59 100644
+--- a/admin/admin.css
++++ b/admin/admin.css
+@@ -1,33 +1,160 @@
+-:root{--bg:#f4f6fb;--card:#fff;--line:#e6e9f2;--ink:#0f172a;--mute:#64748b;--brand:#4f46e5;--brand2:#7c3aed;--side:#0b1020}
+-*{box-sizing:border-box}body{margin:0;font:14.5px/1.55 Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+-button,.btn{cursor:pointer;border:0;border-radius:10px;padding:9px 16px;font-weight:600;font-size:13px;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;text-decoration:none;display:inline-block;transition:.15s}
+-button:hover,.btn:hover{filter:brightness(1.08)}button.alt,.btn.alt{background:#eef0f7;color:var(--ink)}button.danger{background:#fee2e2;color:#b91c1c}button.sm{padding:6px 11px;font-size:12px}button:disabled{opacity:.5}
+-label{display:block;font-size:12px;font-weight:700;color:#475569;margin:12px 0 5px}small{color:var(--mute)}
+-input,textarea,select{width:100%;padding:10px 12px;border:1px solid #d5d9e6;border-radius:10px;font:inherit;background:#fff}
+-input:focus,textarea:focus,select:focus{outline:2px solid #c7d2fe;border-color:var(--brand)}textarea{min-height:84px}
+-/* login */
+-.login-page{min-height:100vh;display:grid;place-items:center;background:radial-gradient(900px 500px at 20% 0,#c7d2fe,transparent),radial-gradient(800px 500px at 100% 100%,#ddd6fe,transparent),var(--bg);padding:16px}
+-.login-card{width:100%;max-width:400px;background:var(--card);border-radius:22px;padding:34px;box-shadow:0 20px 60px rgba(79,70,229,.15)}
+-.logo{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px;margin-bottom:14px}
+-.login-card h1{margin:0;font-size:24px}.sub{color:var(--mute);margin:4px 0 8px}.err{color:#dc2626;font-size:13px;min-height:20px;margin:8px 0}.hint{text-align:center;font-size:12px;margin:14px 0 0}.hint a{color:var(--brand)}
+-button.block{width:100%;padding:12px}
++:root{--bg:#f4f5f9;--panel:#fff;--ink:#14122b;--mute:#6b6a82;--line:#e6e6ef;--brand:#4f46e5;--brand-ink:#fff;--soft:#eef0ff;--ok:#12805c;--okbg:#e5f6ee;--warn:#b45309;--warnbg:#fff4e0;--bad:#d1345b;--radius:14px;--shadow:0 1px 2px rgba(20,18,43,.05),0 8px 24px -12px rgba(20,18,43,.12);color-scheme:light}
++@media(prefers-color-scheme:dark){:root{--bg:#0f0e1a;--panel:#181729;--ink:#f2f1fb;--mute:#9b99b4;--line:#2a2840;--soft:#24234a;--okbg:#10372b;--warnbg:#3a2a0e;--shadow:none;color-scheme:dark}}
++*{box-sizing:border-box;margin:0}
++[hidden]{display:none!important}
++html,body{height:100%}
++body{font:14px/1.5 'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
++button,input,textarea,select{font:inherit;color:inherit}
++:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
++#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:50;color:var(--mute);font-weight:600}
++
++/* top bar */
++.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;height:58px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line)}
++.brand{display:flex;align-items:center;gap:10px;font-size:15px}
++.logo{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--brand);color:#fff;font-weight:800}
++.spacer{flex:1}
++.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--soft);color:var(--mute)}
++.chip::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
++.chip.ok{background:var(--okbg);color:var(--ok)}
++.chip.dirty{background:var(--warnbg);color:var(--warn)}
++.chip.off{background:var(--bg);color:var(--mute);font-size:11px;padding:2px 8px}
++.chip.off::before{display:none}
++.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:10px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;background:var(--brand);color:var(--brand-ink);text-decoration:none;transition:filter .15s,background .15s}
++.btn:hover{filter:brightness(1.08)}
++.btn:disabled{opacity:.45;cursor:default;filter:none}
++.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
++.btn.ghost:hover{background:var(--bg);filter:none}
++.btn.danger,.danger{color:var(--bad)}
++.btn.sm{padding:5px 10px;font-size:12px}
++.link{background:none;border:0;color:var(--brand);font-weight:700;cursor:pointer;margin-left:8px}
++.banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 18px;background:var(--warnbg);color:var(--ink);border-bottom:1px solid var(--line)}
++
+ /* layout */
+-.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+-aside{background:var(--side);color:#cbd5e1;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+-.brand{display:flex;gap:10px;align-items:center;color:#fff;font-weight:700;font-size:16px;margin-bottom:26px}.brand .logo{width:36px;height:36px;font-size:17px;margin:0;border-radius:10px}
+-nav a{display:block;padding:10px 12px;border-radius:10px;color:#cbd5e1;text-decoration:none;font-weight:600;margin-bottom:4px;cursor:pointer}
+-nav a.active,nav a:hover{background:rgba(255,255,255,.09);color:#fff}.spacer{flex:1}
+-.top{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4}
+-.top h2{margin:0;font-size:20px}.content{padding:26px 28px;max-width:1100px}
+-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:22px}
+-.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}.stat b{display:block;font-size:28px;line-height:1.1}.stat span{color:var(--mute);font-size:12.5px;font-weight:600}
+-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:20px}
+-.card h3{margin:0 0 14px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+-.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+-.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f0f2f8}.item:last-child{border:0}
+-.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:#eef2ff;color:var(--brand);font-size:11.5px;font-weight:700}
+-.thumb{height:64px;border-radius:10px;margin-top:8px;border:1px solid var(--line)}.actions{display:flex;gap:6px;flex-wrap:wrap}
+-#toast{position:fixed;bottom:22px;right:22px;background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+-.savebar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 40%);padding:16px 0 4px}
+-@media(max-width:820px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;align-items:center;padding:12px;gap:10px;overflow-x:auto}.brand{margin:0}nav{display:flex;gap:4px}.spacer{display:none}
+-.row{grid-template-columns:1fr}.content{padding:18px 14px}.top{padding:14px}}
++.shell{display:grid;grid-template-columns:230px minmax(360px,600px) minmax(0,1fr);min-height:calc(100vh - 58px)}
++.side{position:sticky;top:58px;height:calc(100vh - 58px);display:flex;flex-direction:column;justify-content:space-between;padding:14px 10px;border-right:1px solid var(--line);background:var(--panel);overflow:auto}
++#nav{display:flex;flex-direction:column;gap:2px}
++#nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:600;cursor:pointer}
++#nav button:hover{background:var(--bg);color:var(--ink)}
++#nav button.on{background:var(--soft);color:var(--brand)}
++.ico{display:inline-flex}
++.who{font-size:12px;color:var(--mute);padding:10px 12px;word-break:break-all}
++#editor{padding:24px 24px 90px;min-width:0}
++#editor h1{font-size:22px;margin-bottom:16px;letter-spacing:-.01em}
++
++/* cards and fields */
++.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
++.card h2{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:14px}
++.count{font-size:11px;font-weight:700;color:var(--mute);background:var(--bg);padding:2px 8px;border-radius:999px}
++.field{margin-bottom:14px}
++.field>label{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:5px}
++.field>label em{color:var(--bad);font-style:normal}
++input[type=text],input[type=email],input[type=url],textarea,select{display:block;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);transition:border-color .15s,box-shadow .15s}
++input:hover,textarea:hover,select:hover{border-color:#c9c8dc}
++input:focus,textarea:focus,select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--soft)}
++.bad{border-color:var(--bad)!important}
++textarea{resize:vertical;min-height:70px;line-height:1.5}
++.hint{display:block;font-size:12px;color:var(--mute);margin-top:5px}
++.stack{display:flex;flex-direction:column;gap:8px}
++.row{display:flex;gap:8px;align-items:flex-start}
++.icon-btn{flex:none;width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;font-size:18px;line-height:1}
++.icon-btn:hover{background:var(--bg)}
++.tags{display:flex;flex-wrap:wrap;gap:6px;padding:7px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
++.tags:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--soft)}
++.tags input{flex:1;min-width:140px;border:0;padding:4px 6px;box-shadow:none!important}
++.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--soft);color:var(--brand);font-size:12px;font-weight:700}
++.tag button{border:0;background:none;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 6px;border-radius:50%}
++.drop{display:grid;place-items:center;min-height:110px;border:2px dashed var(--line);border-radius:12px;color:var(--mute);cursor:pointer;overflow:hidden;transition:border-color .15s,background .15s}
++.drop:hover,.drop.over{border-color:var(--brand);background:var(--soft)}
++.drop.has{border-style:solid;min-height:0;display:block}
++.drop img{display:block;max-width:100%;max-height:220px;margin:0 auto}
++.imgfield{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
++.imgfield .drop{width:100%}
++.filefield{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
++.filefield a{color:var(--brand);font-weight:700}
++.colorrow{display:flex;gap:10px;align-items:center}
++.colorrow input[type=color]{width:52px;height:40px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
++.colorrow input[type=text]{max-width:170px}
++.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:8px}
++.g{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1}
++.g img{width:100%;height:100%;object-fit:cover;display:block}
++.gbtn{position:absolute;top:4px;right:4px;display:flex;gap:4px}
++.gbtn button{width:24px;height:24px;border:0;border-radius:50%;background:rgba(15,14,26,.75);color:#fff;cursor:pointer;line-height:1}
++.switch{display:flex;align-items:center;gap:10px;padding:8px 0;font-weight:600;cursor:pointer}
++.switch input{width:18px;height:18px;accent-color:var(--brand)}
++
++/* list items */
++.item{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel);overflow:hidden}
++.item.open{border-color:var(--brand)}
++.item-head{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;background:none;text-align:left;cursor:pointer}
++.item-head:hover{background:var(--bg)}
++.ht{flex:1;min-width:0;display:flex;flex-direction:column}
++.ht b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.ht small{color:var(--mute);font-size:12px}
++.chev{color:var(--mute)}
++.thumb{flex:none;width:48px;height:48px;border-radius:10px;object-fit:cover;background:var(--bg)}
++.thumb.empty{display:grid;place-items:center;color:var(--mute)}
++.item-body{padding:14px;border-top:1px solid var(--line);background:var(--bg)}
++.item-body .field>label{color:var(--mute)}
++.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
++
++/* dashboard */
++.hello p{color:var(--mute);margin-bottom:14px}
++.quick{display:flex;flex-wrap:wrap;gap:8px}
++.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
++.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
++.stat b{display:block;font-size:22px;letter-spacing:-.01em}
++.stat span{font-size:12px;color:var(--mute)}
++.bar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;margin-bottom:12px}
++.bar i{display:block;height:100%;background:var(--brand);border-radius:99px;transition:width .3s}
++.checks{list-style:none;padding:0}
++.checks li{padding:6px 0;color:var(--mute)}
++.checks li.ok{color:var(--ink)}
++.checks li span{display:inline-block;width:18px;color:var(--brand);font-weight:800}
++.note{background:var(--soft);border-color:transparent}
++
++/* preview */
++#preview{position:sticky;top:58px;height:calc(100vh - 58px);display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--bg)}
++.ptool{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
++.devices{margin-left:auto;display:inline-flex;gap:2px;background:var(--bg);padding:3px;border-radius:10px}
++.devices button{border:0;background:none;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;color:var(--mute);cursor:pointer}
++.devices button.on{background:var(--panel);color:var(--brand);box-shadow:var(--shadow)}
++#frame-wrap{flex:1;display:flex;justify-content:center;padding:14px;min-height:0}
++#frame{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#fff;transition:max-width .25s}
++#frame-wrap[data-device=tablet] #frame{max-width:768px}
++#frame-wrap[data-device=mobile] #frame{max-width:390px}
++
++/* toast */
++#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;max-width:92vw;padding:11px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .2s,transform .2s}
++#toast.show{opacity:1;transform:translate(-50%,0)}
++#toast.ok{background:var(--ok);color:#fff}
++#toast.err{background:var(--bad);color:#fff}
++
++.only-narrow{display:none}
++@media(max-width:1180px){
++  .shell{grid-template-columns:210px minmax(0,1fr)}
++  #preview{position:fixed;inset:58px 0 0 0;z-index:30;display:none;border:0}
++  body.show-preview #preview{display:flex}
++  .only-narrow{display:inline-flex}
++}
++@media(max-width:760px){
++  .hide-narrow{display:none}
++  .brand b{display:none}
++  .shell{display:block}
++  .side{position:sticky;top:58px;z-index:15;height:auto;flex-direction:row;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
++  #nav{flex-direction:row;overflow-x:auto;gap:4px}
++  #nav button{width:auto;white-space:nowrap}
++  .who{display:none}
++  #editor{padding:16px 14px 90px}
++  .stats{grid-template-columns:1fr}
++}
++@media(prefers-reduced-motion:reduce){*{transition:none!important}}
++
++/* login */
++.login-page{display:grid;place-items:center;min-height:100vh;padding:20px}
++.login-card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:34px 30px;box-shadow:var(--shadow)}
++.login-card .logo{width:46px;height:46px;border-radius:14px;font-size:20px;margin-bottom:16px}
++.login-card h1{font-size:23px;letter-spacing:-.01em}
++.login-card .sub{color:var(--mute);margin:4px 0 22px}
++.login-card label{display:block;font-size:12px;font-weight:700;color:var(--mute);margin:14px 0 5px}
++.login-card .btn{width:100%;margin-top:18px;padding:11px}
++.login-card .err{color:var(--bad);font-size:13px;min-height:20px;margin-top:12px}
+diff --git a/admin/index.html b/admin/index.html
+index 9aa8eb0..b37b542 100644
+--- a/admin/index.html
++++ b/admin/index.html
+@@ -1,222 +1,44 @@
+ <!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<title>Studio admin</title><meta name="robots" content="noindex">
+-<style>
+-:root{--bg:#f7f6fa;--panel:#fff;--ink:#17132b;--mute:#76718c;--line:#ebe8f2;--pink:#d1346f;--soft:#fdeef4;--ok:#1d8a5b;color-scheme:light}
+-@media(prefers-color-scheme:dark){:root{--bg:#100e1a;--panel:#1a1728;--ink:#f3f1fa;--mute:#9d98b3;--line:#2b2740;--soft:#36192a;color-scheme:dark}}
+-*{box-sizing:border-box;margin:0}
+-[hidden]{display:none!important}
+-body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+-#app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+-aside{background:var(--panel);border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+-main{padding:28px;max-width:880px;width:100%}
+-button{font:700 13px system-ui;border:0;border-radius:10px;cursor:pointer;padding:10px 14px;background:var(--pink);color:#fff}
+-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+-button:disabled{opacity:.5;cursor:default}
+-nav button{display:block;width:100%;text-align:left;background:none;color:var(--mute);margin-top:3px}
+-nav button.on{background:var(--soft);color:var(--pink)}
+-.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+-.bar h1{font-size:24px}
+-.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+-label{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:12px}
+-input,textarea,select{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:500 14px system-ui;padding:10px}
+-select option{color:#17132b}
+-input[type=color]{height:44px;padding:4px;width:90px}
+-textarea{min-height:84px;resize:vertical}
+-.ghost{background:var(--bg);color:var(--mute);margin-right:6px;margin-top:4px}
+-.danger{color:var(--pink)}
+-small,.hint{color:var(--mute);font-size:12px}
+-.thumb{display:block;max-width:160px;max-height:120px;border-radius:10px;margin:6px 0;border:1px solid var(--line)}
+-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
+-.dot.dirty{background:var(--pink)}
+-#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font:600 13px system-ui;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+-#toast.show{opacity:1}
+-#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+-#login form{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px;width:100%;max-width:380px}
+-#login h1{font-size:22px;margin-bottom:4px}
+-#login button{width:100%;margin-top:6px}
+-.err{color:var(--pink);font-size:13px;min-height:18px;margin:8px 0}
+-@media(max-width:720px){#app{grid-template-columns:1fr}aside{position:static;height:auto}nav{display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}main{padding:16px}}
+-@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+-</style></head>
++<html lang="en"><head><meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Portfolio admin</title><meta name="robots" content="noindex,nofollow">
++<link rel="stylesheet" href="admin.css">
++</head>
+ <body>
+-<div id="login" hidden>
+-  <form id="lf"><h1>Studio admin</h1><small>Sign in to manage your portfolio</small>
+-    <label style="margin-top:18px">Password<input type="password" id="pw" autocomplete="current-password" required></label>
+-    <div class="err" id="lerr" role="alert"></div><button id="lbtn">Sign in</button></form>
+-</div>
+-<div id="app" hidden>
+-  <aside><b>Studio admin</b><nav id="menu"></nav>
+-    <div style="margin-top:16px"><button class="ghost" id="view">View site</button><button class="ghost" id="out">Sign out</button></div></aside>
+-  <main>
+-    <div class="bar"><h1 id="title"></h1><div><span id="state" class="hint"><span class="dot"></span>Saved</span> <button id="pub">Publish changes</button></div></div>
+-    <small id="sub"></small><div id="page"></div>
+-  </main>
+-</div>
+-<div id="toast" role="status"></div>
+-<script>
+-const TOKEN_KEY='studio_admin_token';
+-let D=null, tab='profile', dirty=false, busy=false;
+-const $=id=>document.getElementById(id);
+-const el=(t,p={})=>Object.assign(document.createElement(t),p);
+-
+-/* ---------- Section definitions ---------- */
+-// field: [key,label,type,extra]  types: text, area, color, image, file, lines, select
+-// root:true = saved at the top level of the data (photo, cv, color), which is where the live website reads them.
+-const SECTIONS={
+- profile:{title:'Profile, CV & theme',root:true,fields:[['photo','Profile photo','image'],['cv','CV (PDF). Shows as the Download CV button on the site','file','application/pdf'],['color','Accent colour','color']]},
+- header:{title:'Header & footer',fields:[['brand','Brand name'],['button','Button text'],['footer','Footer line']]},
+- hero:{title:'Hero',fields:[['badge','Badge'],['name','Name'],['role','Role'],['description','Description','area']],
+-   list:{cols:[['tool','Tool']],add:'+ Add tool'}},
+- about:{title:'About',fields:[['heading','Heading'],['story','Story','area']],list:{cols:[['skill','Skill']],add:'+ Add skill'}},
+- stats:{title:'Stat cards',list:{cols:[['value','Value'],['label','Label']],add:'+ Add card'}},
+- experience:{title:'Experience',list:{cols:[['date','Date'],['title','Job title'],['company','Company'],['details','Details','area']],add:'+ Add job'}},
+- education:{title:'Education',list:{cols:[['degree','Degree'],['institute','Institute and year']],add:'+ Add education'}},
+- services:{title:'Services',list:{cols:[['title','Title'],['description','Description','area']],add:'+ Add service'}},
+- process:{title:'Process',list:{cols:[['step','Step'],['description','Description','area']],add:'+ Add step'}},
+- projects:{title:'Projects',src:'items',
+-   list:{cols:[['headline','Title'],['category','Category','select'],['platform','Subtitle'],['context','Where and when'],['overview','Overview','area'],['image','Project image','image'],['video','Video link'],['deliverables','What you delivered (one per line)','lines'],['tools','Tools (one per line)','lines']],
+-         add:'+ Add project',make:()=>({id:'project-'+Date.now(),category:'branding',badge:'',platform:'',headline:'New project',context:'',overview:'',deliverables:[],tools:[],graphic:''})}},
+- categories:{title:'Filter categories',src:'categories',
+-   list:{cols:[['label','Category name']],add:'+ Add category',make:()=>({id:'',label:''}),locked:r=>r.id==='all'}},
+- contact:{title:'Contact',fields:[['phone','Phone'],['email','Email'],['whatsapp','WhatsApp number'],['linkedin','LinkedIn'],['address','Address']]}
+-};
+-// Sample values taken from the preview file, used only when a section is still empty
+-const SEED={
+- header:{brand:'Kamrul Hasan',button:"Let's talk",footer:'Graphic Designer • Brand Identity • Motion Graphics'},
+- hero:{badge:'Open to new projects',name:'Kamrul',role:'Graphic Designer',description:'Brand Identity, Motion Graphics & Visual Communication Specialist',rows:[{tool:'Adobe Illustrator'},{tool:'Adobe Photoshop'},{tool:'UI/UX'}]},
+- about:{heading:'Who I am and what I design',story:'I am Md. Kamrul Hasan Khan, a graphic designer…',rows:[{skill:'Brand Identity & Logos'},{skill:'Vector Illustration'}]},
+- stats:{rows:[{value:'5+',label:'Years Experience'},{value:'147',label:'B.Sc. Credits (DIU)'},{value:'UI/UX Specialist',label:'Web & mobile interfaces'}]},
+- experience:{rows:[{date:'2025 – Current',title:'Acting Head & Instructor',company:'Daffodil Polytechnic Institute',details:'Leading the department.'}]},
+- education:{rows:[{degree:'B.Sc. in Multimedia & Creative Technology',institute:'DIU, 2015–2020'}]},
+- services:{rows:[{title:'Brand Identity & Logo Design',description:'Custom vector logos.'},{title:'Motion Graphics & VFX',description:'Animated logo reveals.'}]},
+- process:{rows:[{step:'Brief & Moodboard',description:'We discuss your goals.'}]},
+- contact:{phone:'(+880) 1679028345',email:'kamrulhkhan.info@gmail.com',whatsapp:'8801679028345',linkedin:'linkedin.com/in/thekhkhan',address:'Savar, Dhaka-1340'}
+-};
+-
+-/* ---------- API ---------- */
+-const tok=()=>localStorage.getItem(TOKEN_KEY)||'';
+-async function api(url,body){
+-  const r=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+tok(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+-  const j=await r.json().catch(()=>({}));
+-  if(r.status===401&&url!=='/api/login'){signOut();throw new Error('Session expired. Sign in again.')}
+-  if(!r.ok)throw new Error(j.error||'Request failed ('+r.status+')');
+-  return j;
+-}
+-async function load(){
+-  const j=await api('/api/data');
+-  let d=j;
+-  if(typeof j.text==='string')d=JSON.parse(j.text);
+-  else if(j.data)d=typeof j.data==='string'?JSON.parse(j.data):j.data;
+-  D=d&&typeof d==='object'?d:{};
+-  D.items=D.items||[];D.site=D.site||{};
+-  D.categories=D.categories&&D.categories.length?D.categories:[{id:'all',label:'All Work'}];
+-  for(const k in SEED)if(!D.site[k])D.site[k]=JSON.parse(JSON.stringify(SEED[k]));
+-}
+-async function publish(){
+-  if(busy)return;busy=true;$('pub').disabled=true;
+-  try{
+-    D.categories.forEach(c=>{if(!c.id)c.id=slug(c.label)||('cat-'+Date.now())});
+-    await api('/api/save',{text:JSON.stringify(D,null,2)});
+-    setDirty(false);toast('Published');
+-  }catch(e){toast(e.message)}
+-  busy=false;$('pub').disabled=false;
+-}
++<div id="loading" role="status">Loading your portfolio…</div>
+ 
+-/* ---------- Helpers ---------- */
+-const slug=s=>(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2600)}
+-function setDirty(v){dirty=v;$('state').innerHTML='<span class="dot'+(v?' dirty':'')+'"></span>'+(v?'Unsaved changes':'Saved')}
+-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+-function rowsOf(key){const s=SECTIONS[key];if(s.src)return D[s.src];const o=D.site[key]=D.site[key]||{};return o.rows=o.rows||[]}
+-function objOf(key){if(SECTIONS[key].root)return D;return D.site[key]=D.site[key]||{}}
+-
+-async function resize(file){
+-  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+-  const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+-  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+-  return c.toDataURL('image/jpeg',.85).split(',')[1];
+-}
+-const toB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
+-async function upload(file,isImage){
+-  const base=slug(file.name.replace(/\.[^.]+$/,''))||'file';
+-  const name=Date.now()+'-'+base+(isImage?'.jpg':'.pdf');
+-  const base64=isImage?await resize(file):await toB64(file);
+-  return (await api('/api/upload',{name,base64})).path;
+-}
++<div id="restore" class="banner" hidden>
++  <span>You have an unpublished draft from <b id="restore-when"></b>.</span>
++  <button id="restore-yes" class="btn sm" type="button">Restore draft</button>
++  <button id="restore-no" class="btn ghost sm" type="button">Discard it</button>
++</div>
+ 
+-/* ---------- Fields ---------- */
+-function field(label,type,extra,obj,key,redraw){
+-  const l=el('label',{textContent:label});let i;
+-  const val=obj[key];
+-  const set=v=>{obj[key]=v;setDirty(true)};
+-  if(type==='image'||type==='file'){
+-    const isImg=type==='image';
+-    if(val){
+-      if(isImg)l.append(el('img',{className:'thumb',src:val,alt:''}));
+-      else l.append(el('a',{href:val,target:'_blank',textContent:'Current file',style:'display:block;margin:6px 0;color:var(--pink)'}));
+-    }
+-    i=el('input',{type:'file',accept:isImg?'image/*':(extra||'*/*')});
+-    i.onchange=async()=>{const f=i.files[0];if(!f)return;
+-      if(!isImg&&f.size>4*1024*1024){toast('File is over 4 MB. Choose a smaller PDF.');i.value='';return}
+-      toast('Uploading…');
+-      try{set(await upload(f,isImg));toast('Uploaded. Publish to save.');redraw()}catch(e){toast(e.message)}};
+-    l.append(i);
+-    if(val)l.append(el('button',{className:'ghost danger',type:'button',textContent:'Remove',onclick(ev){ev.preventDefault();set('');redraw()}}));
+-  }else if(type==='color'){i=el('input',{type:'color',value:/^#[0-9a-f]{6}$/i.test(val||'')?val:'#d1346f'});i.oninput=()=>set(i.value);l.append(i)}
+-  else if(type==='lines'){i=el('textarea',{value:Array.isArray(val)?val.join('\n'):(val||'')});i.oninput=()=>set(i.value.split('\n').map(s=>s.trim()).filter(Boolean));l.append(i)}
+-  else if(type==='select'){
+-    i=el('select');D.categories.filter(c=>c.id!=='all').forEach(c=>i.append(el('option',{value:c.id,textContent:c.label,selected:c.id===val})));
+-    i.onchange=()=>set(i.value);l.append(i);
+-  }
+-  else{i=el(type==='area'?'textarea':'input',{value:val||''});i.oninput=()=>set(i.value);l.append(i)}
+-  return l;
+-}
++<header class="topbar">
++  <div class="brand"><span class="logo">K</span><b>Portfolio admin</b></div>
++  <span id="status" class="chip ok" role="status">All changes published</span>
++  <span class="spacer"></span>
++  <button id="toggle-preview" class="btn ghost only-narrow" type="button">Preview</button>
++  <a class="btn ghost hide-narrow" href="../" target="_blank" rel="noopener">View site</a>
++  <button id="discard" class="btn ghost" type="button" hidden>Discard</button>
++  <button id="publish" class="btn" type="button" disabled title="Ctrl/⌘ + S">Publish</button>
++  <button id="out" class="btn ghost hide-narrow" type="button">Sign out</button>
++</header>
+ 
+-/* ---------- Render ---------- */
+-function draw(){
+-  const s=SECTIONS[tab],page=$('page');
+-  $('title').textContent=s.title;
+-  $('sub').textContent=tab==='profile'?'Photo, CV and colour go live on the website after you publish.':(tab==='projects'?'Add your work here. Changes go live after you publish.':'Changes go live after you publish.');
+-  $('menu').replaceChildren(...Object.keys(SECTIONS).map(k=>el('button',{textContent:SECTIONS[k].title,className:k===tab?'on':'',onclick(){tab=k;draw();scrollTo(0,0)}})));
+-  page.replaceChildren();
+-  if(s.fields){
+-    const b=el('div',{className:'box'}),o=objOf(tab);
+-    s.fields.forEach(([k,lab,t,x])=>b.append(field(lab,t||'text',x,o,k,draw)));
+-    page.append(b);
+-  }
+-  if(s.list){
+-    const rows=rowsOf(tab);
+-    if(!rows.length)page.append(el('p',{className:'hint',textContent:'Nothing here yet. Use the button below to add the first one.',style:'margin:14px 0'}));
+-    rows.forEach((row,i)=>{
+-      const b=el('div',{className:'box'});
+-      s.list.cols.forEach(([k,lab,t,x])=>b.append(field(lab,t||'text',x,row,k,draw)));
+-      const act=(t,fn,cls='')=>b.append(el('button',{className:'ghost '+cls,type:'button',textContent:t,onclick(){fn();setDirty(true);draw()}}));
+-      if(i>0)act('↑ Up',()=>rows.splice(i-1,0,...rows.splice(i,1)));
+-      if(i<rows.length-1)act('↓ Down',()=>rows.splice(i+1,0,...rows.splice(i,1)));
+-      if(!(s.list.locked&&s.list.locked(row)))act('Delete',()=>{if(confirm('Delete this item?'))rows.splice(i,1)},'danger');
+-      page.append(b);
+-    });
+-    page.append(el('button',{textContent:s.list.add,onclick(){rows.push(s.list.make?s.list.make():Object.fromEntries(s.list.cols.map(c=>[c[0],''])));setDirty(true);draw()}}));
+-  }
+-}
++<div class="shell">
++  <div class="side"><nav id="nav" aria-label="Sections"></nav><div class="who" id="who"></div></div>
++  <main id="editor"></main>
++  <aside id="preview" aria-label="Live preview">
++    <div class="ptool"><b>Live preview</b>
++      <span class="devices"><button type="button" class="on" data-device="desktop">Desktop</button><button type="button" data-device="tablet">Tablet</button><button type="button" data-device="mobile">Mobile</button></span>
++      <button type="button" class="btn ghost sm only-narrow" onclick="document.body.classList.remove('show-preview')">Close</button></div>
++    <div id="frame-wrap" data-device="desktop"><iframe id="frame" title="Website preview"></iframe></div>
++  </aside>
++</div>
++<div id="toast" role="status" aria-live="polite"></div>
+ 
+-/* ---------- Auth ---------- */
+-function signOut(){localStorage.removeItem(TOKEN_KEY);D=null;$('app').hidden=true;$('login').hidden=false;$('pw').value=''}
+-async function start(){
+-  $('login').hidden=true;
+-  try{await load();$('app').hidden=false;draw();setDirty(false)}
+-  catch(e){if(!tok()){$('login').hidden=false}else{$('lerr').textContent=e.message;$('login').hidden=false}}
+-}
+-$('lf').onsubmit=async e=>{
+-  e.preventDefault();$('lerr').textContent='';$('lbtn').disabled=true;
+-  try{const j=await api('/api/login',{password:$('pw').value});localStorage.setItem(TOKEN_KEY,j.token);await start()}
+-  catch(err){$('lerr').textContent=err.message}
+-  $('lbtn').disabled=false;
+-};
+-$('pub').onclick=publish;
+-$('out').onclick=()=>{if(!dirty||confirm('You have unpublished changes. Sign out anyway?'))signOut()};
+-$('view').onclick=()=>window.open('../','_blank');
+-if(tok())start();else $('login').hidden=false;
+-</script></body></html>
++<script src="../js/admin/config.js"></script>
++<script src="../js/admin/auth.js"></script>
++<script src="../js/admin/store.js"></script>
++<script src="../js/admin/schema.js"></script>
++<script src="../js/admin/app.js"></script>
++</body></html>
+diff --git a/admin/theme.css b/admin/theme.css
+deleted file mode 100644
+index 7d866ca..0000000
+--- a/admin/theme.css
++++ /dev/null
+@@ -1,32 +0,0 @@
+-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+-:root{--bg:#f6f5f8;--brand:#d1346f;--brand2:#b92a5e;--ink:#171427;--mute:#6b6880;--soft:#fce7f0}
+-body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg)}
+-[hidden]{display:none!important}
+-.app{grid-template-columns:250px minmax(0,1fr)}
+-aside{background:var(--ink);color:#c9c6da;overflow-y:auto}
+-.brand{color:#fff}.brand small{color:#8f8ba8}
+-.brand .logo{background:var(--brand);border-radius:14px}
+-nav a{color:#c9c6da;border-radius:12px;padding:12px 14px}
+-nav a:hover{background:#252139;color:#fff}
+-nav a.active{background:var(--brand);color:#fff}
+-.top{position:sticky;top:0;z-index:5;background:rgba(246,245,248,.92);backdrop-filter:blur(10px);border-bottom:1px solid #e8e6ee}
+-.top h2{margin:0}.top small{color:#16834a}.top small.dirty{color:#b45309}
+-.content{max-width:960px;width:100%;margin:0 auto}
+-.card{background:#fff;border:1px solid #e8e6ee;border-radius:18px;padding:24px;box-shadow:none}
+-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+-.stat{border-radius:18px;border:1px solid #e8e6ee;padding:18px}.stat b{font-size:28px;color:var(--brand)}
+-.progress{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+-.ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center}
+-.ring b{width:82px;height:82px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px}
+-.checks{display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:220px}
+-.checks span{padding:7px 14px;border-radius:99px;background:var(--soft);color:var(--brand);font-weight:600}
+-.checks span.todo{background:none;border:1px dashed #bbb7c9;color:var(--mute)}
+-.quick{display:flex;gap:10px;flex-wrap:wrap}
+-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+-button.tile{background:#fff;color:var(--ink);border:1px solid #e8e6ee;border-radius:14px;padding:14px;text-align:left;text-transform:capitalize}
+-button.tile:hover{border-color:var(--brand)}
+-.tile i{font-style:normal;color:var(--brand);margin-right:8px}
+-input[type=search]{margin-bottom:14px}
+-input:focus,textarea:focus,select:focus{outline:3px solid var(--soft);border-color:var(--brand)}
+-.pill{background:var(--soft)}
+-@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}#menu{display:flex;overflow-x:auto}#menu a{white-space:nowrap}}
+diff --git a/api/_util.js b/api/_util.js
+deleted file mode 100644
+index 376a075..0000000
+--- a/api/_util.js
++++ /dev/null
+@@ -1,44 +0,0 @@
+-// Shared server helpers. Env vars: ADMIN_PASSWORD (you set), BLOB_READ_WRITE_TOKEN (Vercel sets it when a Blob store is connected).
+-const crypto = require('crypto');
+-const { put, list } = require('@vercel/blob');
+-const DATA_KEY = 'portfolio.json';
+-
+-const secret = () => process.env.SESSION_SECRET || (process.env.ADMIN_PASSWORD || '') + (process.env.BLOB_READ_WRITE_TOKEN || '');
+-const sign = s => crypto.createHmac('sha256', secret()).update(s).digest('base64url');
+-function makeSession() {
+-  const p = Buffer.from(JSON.stringify({ exp: Date.now() + 12 * 3600 * 1000 })).toString('base64url');
+-  return p + '.' + sign(p);
+-}
+-function checkSession(req) {
+-  const [p, sig] = (req.headers.authorization || '').replace('Bearer ', '').split('.');
+-  if (!p || !sig) return false;
+-  const good = sign(p);
+-  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return false;
+-  try { return JSON.parse(Buffer.from(p, 'base64url').toString()).exp > Date.now(); } catch (e) { return false; }
+-}
+-function passwordOk(pw) {
+-  const a = crypto.createHash('sha256').update(String(pw || '')).digest();
+-  const b = crypto.createHash('sha256').update(String(process.env.ADMIN_PASSWORD || '\u0000never')).digest();
+-  return !!process.env.ADMIN_PASSWORD && crypto.timingSafeEqual(a, b);
+-}
+-function configured() { return !!process.env.ADMIN_PASSWORD && !!process.env.BLOB_READ_WRITE_TOKEN; }
+-function guard(req, res) {
+-  if (!configured()) { res.status(500).json({ error: 'Server not configured: set ADMIN_PASSWORD and connect a Blob store' }); return false; }
+-  if (!checkSession(req)) { res.status(401).json({ error: 'Not signed in' }); return false; }
+-  return true;
+-}
+-// Current portfolio JSON text: from Blob if saved before, otherwise the bundled data/portfolio.json.
+-async function readData(req) {
+-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+-    const { blobs } = await list({ prefix: DATA_KEY, limit: 1 });
+-    const b = blobs.find(x => x.pathname === DATA_KEY);
+-    if (b) { const r = await fetch(b.url + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) return r.text(); }
+-  }
+-  const r = await fetch(`https://${req.headers.host}/data/portfolio.json`);
+-  if (!r.ok) throw new Error('No portfolio data found');
+-  return r.text();
+-}
+-function saveData(text) {
+-  return put(DATA_KEY, text, { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+-}
+-module.exports = { makeSession, passwordOk, guard, configured, readData, saveData, put };
+diff --git a/api/data.js b/api/data.js
+deleted file mode 100644
+index 3ea86cf..0000000
+--- a/api/data.js
++++ /dev/null
+@@ -1,5 +0,0 @@
+-const { guard, readData } = require('./_util');
+-module.exports = async (req, res) => {
+-  if (!guard(req, res)) return;
+-  try { res.json({ text: await readData(req), sha: null }); } catch (e) { res.status(502).json({ error: e.message }); }
+-};
+diff --git a/api/login.js b/api/login.js
+deleted file mode 100644
+index ec66bff..0000000
+--- a/api/login.js
++++ /dev/null
+@@ -1,7 +0,0 @@
+-const { makeSession, passwordOk, configured } = require('./_util');
+-module.exports = async (req, res) => {
+-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+-  if (!configured()) return res.status(500).json({ error: 'Server not configured: set ADMIN_PASSWORD and connect a Blob store' });
+-  if (!passwordOk((req.body || {}).password)) { await new Promise(r => setTimeout(r, 900)); return res.status(401).json({ error: 'Wrong password' }); }
+-  res.json({ token: makeSession() });
+-};
+diff --git a/api/portfolio.js b/api/portfolio.js
+index 33da534..d28a9b6 100644
+--- a/api/portfolio.js
++++ b/api/portfolio.js
+@@ -1,15 +1,15 @@
+-// Public: the data the website renders. Supabase first; the old Blob data until the first publish.
+-const { readData } = require('./_util');
+-const URL_ = 'https://gxnjvdkzmuxyupeltecl.supabase.co/rest/v1/portfolio?id=eq.1&select=data';
+-const KEY = 'sb_publishable_D0-fQ4M_VJ6S0opZu3W69g_fVlpCvIW';
++// Public read endpoint: the data the website renders. It always reads the live Supabase row,
++// so whatever you publish in the admin panel is what visitors get on the next page load.
++const URL_ = (process.env.SUPABASE_URL || 'https://gxnjvdkzmuxyupeltecl.supabase.co') + '/rest/v1/portfolio?id=eq.1&select=data,updated_at';
++const KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_D0-fQ4M_VJ6S0opZu3W69g_fVlpCvIW'; // publishable (public by design)
++
+ module.exports = async (req, res) => {
+   res.setHeader('Cache-Control', 'no-store');
+   try {
+     const r = await fetch(URL_, { headers: { apikey: KEY } });
+     if (!r.ok) throw new Error('Database unavailable');
+     const rows = await r.json();
+-    if (rows.length) return res.status(200).json(rows[0].data);
+-    res.setHeader('Content-Type', 'application/json');
+-    res.status(200).send(await readData(req));
++    if (!rows.length) return res.status(404).json({ error: 'Nothing published yet' }); // the site falls back to data/portfolio.json
++    res.status(200).json({ ...rows[0].data, _updatedAt: rows[0].updated_at });
+   } catch (e) { res.status(502).json({ error: e.message }); }
+ };
+diff --git a/api/save.js b/api/save.js
+deleted file mode 100644
+index 01d02bd..0000000
+--- a/api/save.js
++++ /dev/null
+@@ -1,8 +0,0 @@
+-const { guard, saveData } = require('./_util');
+-module.exports = async (req, res) => {
+-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+-  if (!guard(req, res)) return;
+-  const { text } = req.body || {};
+-  try { const d = JSON.parse(text); if (!Array.isArray(d.items) || !Array.isArray(d.categories)) throw 0; } catch (e) { return res.status(400).json({ error: 'Invalid portfolio data' }); }
+-  try { await saveData(text); res.json({ sha: null }); } catch (e) { res.status(502).json({ error: 'Save failed: ' + e.message }); }
+-};
+diff --git a/api/upload.js b/api/upload.js
+deleted file mode 100644
+index f663a1c..0000000
+--- a/api/upload.js
++++ /dev/null
+@@ -1,11 +0,0 @@
+-const { guard, put } = require('./_util');
+-module.exports = async (req, res) => {
+-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+-  if (!guard(req, res)) return;
+-  const { name, base64 } = req.body || {};
+-  if (!/^[a-z0-9][a-z0-9._-]{0,80}\.(jpg|jpeg|png|webp|gif)$/.test(name || '') || !base64) return res.status(400).json({ error: 'Invalid image' });
+-  try {
+-    const b = await put('images/' + name, Buffer.from(base64, 'base64'), { access: 'public', addRandomSuffix: true, contentType: 'image/jpeg' });
+-    res.json({ path: b.url });
+-  } catch (e) { res.status(502).json({ error: 'Upload failed: ' + e.message }); }
+-};
+diff --git a/data/portfolio.json b/data/portfolio.json
+index 2fbf133..c876240 100644
+--- a/data/portfolio.json
++++ b/data/portfolio.json
+@@ -155,5 +155,190 @@
+       ],
+       "graphic": "\n          <div class=\"h-44 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-white border border-emerald-100 p-4 flex flex-col justify-between\">\n            <div class=\"flex items-center justify-between\">\n              <span class=\"px-2.5 py-1 rounded-full bg-white text-[10px] font-bold uppercase tracking-wider text-slate-700 shadow-2xs\">MENTORSHIP</span>\n              <span class=\"px-2.5 py-1 rounded-full bg-amber-100 text-[10px] font-bold text-amber-800\">Principal Award</span>\n            </div>\n            <div class=\"bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs space-y-2\">\n              <div class=\"flex items-center justify-between text-xs font-bold text-slate-800\">\n                <span>Graphic Design Technology</span>\n                <span class=\"text-emerald-600\">Acting Head</span>\n              </div>\n              <div class=\"w-full h-2 rounded-full bg-slate-100 overflow-hidden\">\n                <div class=\"w-4/5 h-full bg-emerald-500 rounded-full\"></div>\n              </div>\n              <div class=\"text-[11px] text-slate-500\">Branding &bull; Visual Comm. &bull; Freelancing</div>\n            </div>\n          </div>\n        "
+     }
+-  ]
++  ],
++  "site": {
++    "seo": {
++      "title": "Md. Kamrul Hasan Khan — Graphic Designer & Visual Communication Specialist",
++      "description": "Portfolio of Md. Kamrul Hasan Khan — Graphic Designer, Brand Identity Specialist, Motion Graphics Artist & Acting Head of Graphic Design Technology in Dhaka, Bangladesh."
++    },
++    "header": {
++      "brand": "Kamrul Hasan",
++      "initials": "KH",
++      "button": "Let's talk"
++    },
++    "hero": {
++      "badge": "Open to new projects",
++      "greeting": "Hi, I'm",
++      "name": "Kamrul",
++      "intro": "This is",
++      "role": "Graphic Designer",
++      "description": "Brand Identity, Motion Graphics & Visual Communication Specialist",
++      "subline": "With **5+ years** of experience",
++      "primaryButton": "View my work",
++      "secondaryButton": "Let's talk",
++      "toolsHeading": "TOOLS I WORK WITH",
++      "tools": [
++        "Adobe Illustrator",
++        "Adobe Photoshop",
++        "Motion Graphics & VFX",
++        "UI/UX",
++        "AI Design Tools",
++        "3D & Unity"
++      ],
++      "stats": [
++        {
++          "value": "5+",
++          "label": "Years of experience"
++        },
++        {
++          "value": "2023",
++          "label": "DPI Principal Award"
++        }
++      ],
++      "location": "Dhaka, Bangladesh"
++    },
++    "about": {
++      "tag": "About Me",
++      "heading": "Who I am and what I design",
++      "paragraphs": [
++        "I am **Md. Kamrul Hasan Khan**, a graphic designer and visual communication professional specializing in brand identity, vector illustration, motion graphics, visual effects, and UI/UX design.",
++        "After creating multi-platform brand campaigns, social creatives, and web/mobile interfaces at **1idea Digital**, I now serve as **Acting Head & Instructor** of the Graphic Design Technology Department at **Daffodil Polytechnic Institute**—mentoring the next generation of graphic designers and freelancers."
++      ],
++      "skills": [
++        "Brand Identity & Logos",
++        "Vector Illustration",
++        "Color Theory & Typography",
++        "Motion Graphics & VFX",
++        "UI/UX Layout",
++        "AI-Assisted Design"
++      ],
++      "stats": [
++        {
++          "value": "5+",
++          "label": "Years Experience"
++        },
++        {
++          "value": "147",
++          "label": "B.Sc. Credits (DIU)"
++        },
++        {
++          "value": "L-3",
++          "label": "NSDA Certified"
++        },
++        {
++          "value": "2023",
++          "label": "Principal Award"
++        }
++      ]
++    },
++    "experience": [
++      {
++        "date": "01 Mar 2025 – Current",
++        "place": "Dhaka, Bangladesh",
++        "title": "Acting Head & Instructor — Graphic Design Tech.",
++        "company": "Daffodil Polytechnic Institute",
++        "details": "Leading academic and operational management of the Graphic Design Technology Department, teaching branding, visual communication, promotion & UI/UX, and training students on freelancing, pricing, and portfolio building. (Previously Course Teacher & Instructor since Aug 2023)."
++      },
++      {
++        "date": "01 Jan 2021 – 31 Jul 2023",
++        "place": "Panthapath, Dhaka",
++        "title": "Graphic, Motion & UI Designer",
++        "company": "1idea Digital",
++        "details": "Created multi-platform marketing visuals using graphic design, motion graphics, and video editing, aligned promotional assets with brand messaging, and designed responsive web and mobile interfaces."
++      }
++    ],
++    "education": {
++      "label": "Education & Credentials",
++      "score": "CGPA 3.18 / 4.00",
++      "degree": "B.Sc. in Multimedia & Creative Technology",
++      "details": "Daffodil International University (2015–2020) • Visual Communication, Brand Design, 3D Animation, UX, Web Engineering & Video Production.",
++      "badges": [
++        "NSDA Graphic Design for Freelancing (Level-3)",
++        "Creative IT Professional UX/UI Design",
++        "VP, DIU Creative Club (2018–19)"
++      ]
++    },
++    "services": {
++      "tag": "Services",
++      "heading": "My Graphic Design Services",
++      "intro": "From memorable logos and print collateral to social media campaigns, motion graphics, and UI visuals.",
++      "items": [
++        {
++          "title": "Brand Identity & Logo Design",
++          "description": "Custom vector logos, monograms, brand color systems, typography guidelines, and cohesive visual identities built to make your brand unforgettable.",
++          "category": "branding"
++        },
++        {
++          "title": "Social Media & Ad Creatives",
++          "description": "Scroll-stopping campaign posters, carousel graphics, digital ad banners, and promotional visuals tailored to your brand voice and marketing goals.",
++          "category": "campaign"
++        },
++        {
++          "title": "Print, Packaging & Editorial",
++          "description": "Brochures, company profiles, flyers, event standees, stationery, and print-ready packaging layouts with clean grid hierarchy and CMYK accuracy.",
++          "category": "print"
++        },
++        {
++          "title": "Motion Graphics & VFX",
++          "description": "Animated logo reveals, kinetic typography, promotional video edits, and visual effects compositing that bring static brand graphics to life.",
++          "category": "motion"
++        },
++        {
++          "title": "Web & Mobile UI Visuals",
++          "description": "Clean, user-centered landing pages, mobile app interfaces, and visual design systems crafted for seamless collaboration with developers.",
++          "category": "uiux"
++        },
++        {
++          "title": "Graphic Design & Freelance Training",
++          "description": "Workshops, curriculum development, and NSDA Level-3 aligned mentorship on vector design, AI tools, client pitching, pricing, and portfolio building.",
++          "category": "mentorship"
++        }
++      ]
++    },
++    "process": {
++      "tag": "Process",
++      "heading": "How I work",
++      "intro": "A structured creative workflow from initial brief and moodboard to print-ready or digital delivery.",
++      "steps": [
++        {
++          "title": "Brief & Moodboard",
++          "description": "We discuss your brand story, audience, and visual goals to establish clear creative direction and color moodboards."
++        },
++        {
++          "title": "Sketch & Concept",
++          "description": "I develop initial concept sketches, grid layouts, and typographic explorations before refining the strongest directions."
++        },
++        {
++          "title": "Vector & Visual Craft",
++          "description": "Executing crisp vector artwork, photo compositing, or motion sequences with balanced color harmony and hierarchy."
++        },
++        {
++          "title": "Deliver & Brand Kit",
++          "description": "You receive organized source files (AI, PSD, EPS, PDF/SVG), print-ready exports, and clear brand usage guidelines."
++        }
++      ]
++    },
++    "portfolio": {
++      "tag": "Portfolio",
++      "heading": "Selected graphic design work"
++    },
++    "contact": {
++      "tag": "Let's connect",
++      "heading": "Get in touch",
++      "intro": "Looking for a distinctive brand identity, promotional campaign visuals, motion graphics, or a graphic design workshop? Send me a message and let's create something impactful.",
++      "phone": "(+880) 1679028345",
++      "phoneLink": "+8801679028345",
++      "email": "kamrulhkhan.info@gmail.com",
++      "linkedin": "https://www.linkedin.com/in/thekhkhan",
++      "linkedinLabel": "linkedin.com/in/thekhkhan",
++      "address": "Bank Colony, G-12/1, Savar, Dhaka-1340",
++      "whatsapp": "8801679028345",
++      "formTitle": "Send a message"
++    },
++    "footer": {
++      "name": "Md. Kamrul Hasan Khan",
++      "tagline": "Graphic Designer • Brand Identity • Motion Graphics • Dhaka, Bangladesh"
++    }
++  },
++  "hidden": []
+ }
+\ No newline at end of file
+diff --git a/index.html b/index.html
+index c8c6012..3eb6c55 100644
+--- a/index.html
++++ b/index.html
+@@ -298,6 +298,7 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+ @media (prefers-reduced-motion:reduce){#app-tabs a{transition:none}}
+ </style>
+ 
++<style>.khk-wa[hidden]{display:none!important}</style>
+ </head>
+ <body class="font-sans selection:bg-brand-indigo selection:text-white">
+ 
+@@ -307,7 +308,7 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+       <!-- Brand Name -->
+       <a href="#home" class="flex items-center gap-2.5 group">
+         <div class="khk-av">KH</div>
+-        <span class="font-display font-bold text-base sm:text-lg tracking-tight text-slate-900 group-hover:text-brand-indigo transition-colors">
++        <span data-slot="brand" class="font-display font-bold text-base sm:text-lg tracking-tight text-slate-900 group-hover:text-brand-indigo transition-colors">
+           Kamrul Hasan
+         </span>
+       </a>
+@@ -329,7 +330,7 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+         </button>
+ 
+         <a href="#contact" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-brand-indigo transition-colors shadow-sm">
+-          <span>Let's talk</span>
++          <span data-slot="cta">Let's talk</span>
+           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+         </a>
+ 
+@@ -616,7 +617,7 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+     </section>
+ 
+     <!-- 4. PROCESS SECTION ("How I work" 01–04) -->
+-    <section class="py-20 sm:py-24 border-b border-slate-200/80 bg-white">
++    <section id="process" class="py-20 sm:py-24 border-b border-slate-200/80 bg-white">
+       <div class="max-w-6xl mx-auto px-5 sm:px-8">
+         <div class="reveal text-center max-w-2xl mx-auto mb-14 visible">
+           <span class="inline-block px-3 py-1 rounded-full bg-indigo-50 text-brand-indigo text-xs font-bold uppercase tracking-wider mb-3">
+@@ -1098,7 +1099,7 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+     }
+ 
+     function copyEmail() {
+-      const email = 'kamrulhkhan.info@gmail.com';
++      const email = window.SITE_EMAIL || 'kamrulhkhan.info@gmail.com';
+       const tempInput = document.createElement('input');
+       tempInput.value = email;
+       document.body.appendChild(tempInput);
+@@ -1136,7 +1137,7 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+       const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nPhone: ${phone || 'N/A'}\n\nMessage:\n${message}`);
+       showToast(`Thank you, ${name}! Preparing your message...`);
+       setTimeout(() => {
+-        window.location.href = `mailto:kamrulhkhan.info@gmail.com?subject=${subject}&body=${body}`;
++        window.location.href = `mailto:${window.SITE_EMAIL || 'kamrulhkhan.info@gmail.com'}?subject=${subject}&body=${body}`;
+       }, 500);
+       e.target.reset();
+     }
+@@ -1154,68 +1155,9 @@ nav a.act{background:#fdecf3;color:#d1346f!important;border-radius:.6rem;padding
+ 
+     document.getElementById('year').textContent = new Date().getFullYear();
+   </script>
++  <script src="js/site.js"></script>
+   <script src="js/portfolio.js"></script>
+ 
+-<div id="khk-bar"><b>✎ Photo editor</b><span>Photos auto-save in this browser.</span><button class="khk-btn" onclick="khk.save()">⬇ Save portfolio file</button><button class="khk-btn alt" onclick="khk.reset()">Reset</button><button class="khk-btn alt" onclick="khk.exit()">Done</button></div>
+-<script id="baked-photos" type="application/json">{"profile":"","projects":{}}</script>
+-<script>
+-(function(){
+-let P={profile:'',projects:{}},editOn=/edit/.test(location.hash)||new URLSearchParams(location.search).has('edit');
+-const DB=()=>new Promise((res,rej)=>{const r=indexedDB.open('khk-portfolio',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+-const kvGet=async k=>{const d=await DB();return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
+-const kvSet=async(k,v)=>{const d=await DB();return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r();t.onerror=()=>r()})};
+-const save=async()=>{try{await kvSet('photos',P)}catch(e){showToast('Could not auto-save — use “Save portfolio file”')}};
+-const img=(file,max,q)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
+-const curFilter=()=>document.querySelector('.filter-btn.bg-slate-900')?.dataset.filter||'all';
+-
+-function applyProfile(){document.querySelectorAll('.khk-av').forEach(e=>{e.style.backgroundImage=P.profile?`url(${P.profile})`:'';e.textContent=P.profile?'':'KH'});const h=document.getElementById('hero-photo');h.className='khk-photo'+(P.profile?'':' empty');h.hidden=!P.profile&&!editOn;
+-h.innerHTML=(P.profile?`<img src="${P.profile}" alt="Md. Kamrul Hasan Khan">`:(editOn?'Your portrait goes here':''))+(editOn?`<div class="khk-actions"><label class="khk-btn">📷 ${P.profile?'Change':'Add'} photo<input type="file" accept="image/*" hidden onchange="khk.prof(this)"></label>${P.profile?'<button class="khk-btn alt" onclick="khk.delProf()">Remove</button>':''}</div>`:'')}
+-
+-function decorate(){document.querySelectorAll('#projects-grid article').forEach(a=>{const id=/'([^']+)'/.exec(a.getAttribute('onclick'))[1],imgs=P.projects[id]||[],g=a.firstElementChild.firstElementChild;
+-if(imgs.length){const d=document.createElement('div');d.className='khk-cover';d.innerHTML=`<img src="${imgs[0]}" alt="" loading="lazy">${imgs.length>1?`<span class="khk-count">${imgs.length} photos</span>`:''}`;g.replaceWith(d)}
+-else if(editOn){g.style.position='relative';g.insertAdjacentHTML('beforeend','<span class="khk-chip">＋ Add photos</span>')}})}
+-
+-function gal(id){const imgs=P.projects[id]||[];let h='';
+-if(imgs.length)h+=`<div class="khk-main" onclick="khk.lb('${id}',0)"><img src="${imgs[0]}" alt=""></div>`;
+-if(imgs.length>1||editOn)h+=`<div class="khk-th">${imgs.map((s,i)=>`<div class="khk-t"><img src="${s}" alt="" onclick="khk.lb('${id}',${i})">${editOn?`<button class="khk-x" title="Remove" onclick="khk.rm('${id}',${i})">✕</button>${i?`<button class="khk-s" title="Make cover" onclick="khk.cov('${id}',${i})">★</button>`:''}`:''}</div>`).join('')}${editOn?`<label class="khk-btn">＋ Add photos<input type="file" multiple accept="image/*" hidden onchange="khk.add('${id}',this)"></label>`:''}</div>`;
+-document.getElementById('modal-body').insertAdjacentHTML('afterbegin',h)}
+-
+-const lb=document.createElement('div');lb.id='khk-lb';lb.innerHTML='<button class="khk-lbx" onclick="khk.lbc()">✕</button><button class="khk-l" onclick="khk.step(-1)">‹</button><img alt=""><button class="khk-r" onclick="khk.step(1)">›</button>';document.body.appendChild(lb);
+-let L={id:'',n:0};const show=()=>lb.querySelector('img').src=P.projects[L.id][L.n];
+-lb.addEventListener('click',e=>{if(e.target===lb)khk.lbc()});
+-document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='e')setEdit(!editOn);if(!lb.classList.contains('on'))return;if(e.key==='Escape')khk.lbc();if(e.key==='ArrowLeft')khk.step(-1);if(e.key==='ArrowRight')khk.step(1)});
+-
+-function setEdit(on){editOn=on;document.body.classList.toggle('khk-edit',on);applyProfile();renderPortfolio(curFilter())}
+-function refresh(id){renderPortfolio(curFilter());openModal(id)}
+-function exportHTML(){closeModal();lb.classList.remove('on');const c=document.documentElement.cloneNode(true);
+-c.querySelector('#baked-photos').textContent=JSON.stringify(P).replace(/</g,'\\u003c');
+-c.querySelectorAll('style').forEach(s=>{if(s.id!=='tw-static'&&/tailwindcss v3/.test(s.textContent.slice(0,3000)))s.remove()});
+-c.querySelector('body').classList.remove('khk-edit');c.querySelector('#khk-lb')?.remove();
+-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>\n'+c.outerHTML],{type:'text/html'}));a.download='Md_Kamrul_Hasan_Khan_Graphic_Designer_Portfolio.html';document.body.appendChild(a);a.click();a.remove();showToast('Portfolio saved with your photos')}
+-
+-const _r=renderPortfolio;renderPortfolio=function(f){_r(f);decorate()};
+-const _o=openModal;openModal=function(id){_o(id);gal(id)};
+-window.downloadPortfolioHTML=exportHTML;
+-
+-window.khk={
+- async prof(i){if(!i.files[0])return;P.profile=await img(i.files[0],900,.85);await save();applyProfile()},
+- delProf(){P.profile='';save();applyProfile()},
+- async add(id,i){const a=P.projects[id]=P.projects[id]||[];for(const f of i.files)a.push(await img(f,1600,.82));await save();refresh(id)},
+- rm(id,n){P.projects[id].splice(n,1);save();refresh(id)},
+- cov(id,n){const a=P.projects[id];a.unshift(a.splice(n,1)[0]);save();refresh(id)},
+- lb(id,n){L={id,n};show();lb.classList.add('on')},
+- lbc(){lb.classList.remove('on')},
+- step(d){const a=P.projects[L.id];L.n=(L.n+d+a.length)%a.length;show()},
+- save:exportHTML,
+- reset(){if(confirm('Remove all photos saved in this browser?')){P={profile:'',projects:{}};save();setEdit(editOn)}},
+- exit(){setEdit(false);history.replaceState(null,'',location.pathname)}
+-};
+-
+-(async()=>{try{const b=JSON.parse(document.getElementById('baked-photos').textContent);P={profile:b.profile||'',projects:b.projects||{}}}catch(e){}
+-try{const s=await kvGet('photos');if(s)P=s}catch(e){}
+-setEdit(editOn)})();
+-})();
+-</script>
+ <a class="khk-wa" href="https://wa.me/8801679028345" target="_blank" rel="noopener" aria-label="WhatsApp"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.2A8.5 8.5 0 1 1 20 11.5z"/><path d="M9 8c0 4 3 7 7 7l1-2-2-1-1 1c-1-.4-2.6-2-3-3l1-1-1-2z" fill="#fff" stroke="none"/></svg></a>
+ <script>
+ (()=>{const L=[...document.querySelectorAll('nav[aria-label="Main Navigation"] a')];
+diff --git a/js/admin/admin.js b/js/admin/admin.js
+deleted file mode 100644
+index 60106f7..0000000
+--- a/js/admin/admin.js
++++ /dev/null
+@@ -1,47 +0,0 @@
+-// Admin bootstrap: load data, wire buttons, publish through /api/save.
+-Auth.require();
+-function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
+-
+-// Used to warn about unpublished changes. Empty site-edit maps do not count as a change.
+-const snapshot = () => JSON.stringify(Store.data, (k, v) => ['texts', 'images', 'links'].includes(k) && v && !Object.keys(v).length ? undefined : v);
+-let published = '';
+-
+-// Moving a project while its editor is open would save the edits into the wrong project.
+-const baseMove = moveItem;
+-moveItem = (i, d) => Store.editing >= 0 ? toast('Press Apply or Cancel in the editor first') : baseMove(i, d);
+-
+-// Keep the project list and progress card in step with category changes.
+-const baseCats = renderCats;
+-renderCats = () => {
+-  baseCats();
+-  document.querySelectorAll('[data-cat]').forEach(inp => inp.onchange = () => renderList());
+-};
+-const baseDelCat = delCat;
+-delCat = i => { baseDelCat(i); renderList(); };
+-
+-async function load() {
+-  try {
+-    const f = await GH.getFile();
+-    Store.data = JSON.parse(f.text); published = snapshot(); renderCats(); renderList();
+-  } catch (e) { if (/401/.test(e.message)) { Auth.logout(); location.replace('../login/'); } else toast(e.message); }
+-}
+-async function saveAll() {
+-  if (!Store.data) return toast('Data has not loaded. Refresh the page.');
+-  if (Store.editing >= 0) return toast('Press Apply or Cancel in the project editor first');
+-  const btn = document.getElementById('save'); btn.disabled = true; btn.textContent = 'Publishing...';
+-  try {
+-    const sent = snapshot();
+-    await GH.putFile(JSON.stringify(Store.data, null, 2) + '\n');
+-    published = sent;
+-    toast('Saved! The website updates in about a minute.');
+-  } catch (e) { toast(e.message); }
+-  btn.disabled = false; btn.textContent = 'Publish changes';
+-}
+-addEventListener('beforeunload', e => {
+-  if (Store.data && Auth.get() && snapshot() !== published) { e.preventDefault(); e.returnValue = ''; }
+-});
+-document.getElementById('save').onclick = saveAll;
+-document.getElementById('addCat').onclick = () => addCat();
+-document.getElementById('addItem').onclick = () => addItem();
+-document.getElementById('logout').onclick = () => { Auth.logout(); location.replace('../login/'); };
+-load();
+diff --git a/js/admin/app.js b/js/admin/app.js
+new file mode 100644
+index 0000000..466e60d
+--- /dev/null
++++ b/js/admin/app.js
+@@ -0,0 +1,376 @@
++// Admin app: forms generated from schema.js, live preview of the unsaved draft, and one Publish button.
++Auth.require();
++
++const $ = (s, r = document) => r.querySelector(s);
++function h(tag, props, ...kids) {
++  const e = document.createElement(tag);
++  for (const [k, v] of Object.entries(props || {})) {
++    if (v == null || v === false) continue;
++    if (k === 'class') e.className = v;
++    else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'hidden') e[k] = v;
++    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
++    else e.setAttribute(k, v === true ? '' : v);
++  }
++  kids.flat().forEach(c => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
++  return e;
++}
++const svg = (name, size = 18) => { const w = document.createElement('span'); w.className = 'ico'; w.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`; return w; };
++
++const S = { data: null, snap: '', updatedAt: null, page: 'dashboard', open: new WeakSet(), busy: false, firstRun: false };
++const DRAFT_KEY = 'khk_admin_draft';
++const clone = o => JSON.parse(JSON.stringify(o));
++const dirty = () => !!S.data && JSON.stringify(S.data) !== S.snap;
++
++/* ---------- toast ---------- */
++let toastTimer;
++function toast(msg, kind = '') {
++  const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind;
++  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', kind === 'err' ? 6000 : 3200);
++}
++const fail = e => { if (e.auth) { Auth.logout(); location.replace('../login/'); return; } toast(e.message || 'Something went wrong', 'err'); };
++
++/* ---------- data helpers ---------- */
++function ensure(path, def) {
++  const parts = path.split('.'); let o = S.data;
++  parts.forEach((p, i) => { if (i < parts.length - 1) o = o[p] ?? (o[p] = {}); else if (o[p] == null) o[p] = def; });
++  return parts.reduce((a, p) => a[p], S.data);
++}
++
++/* ---------- change tracking, preview, draft ---------- */
++let syncTimer;
++function changed() {
++  clearTimeout(syncTimer);
++  syncTimer = setTimeout(() => { postDraft(); saveDraft(); }, 160);
++  updateStatus();
++}
++function updateStatus() {
++  const d = dirty(), chip = $('#status');
++  chip.className = 'chip ' + (d ? 'dirty' : 'ok');
++  chip.textContent = d ? 'Unpublished changes' : 'All changes published';
++  $('#publish').disabled = !d || S.busy;
++  $('#discard').hidden = !d;
++}
++function postDraft() { const f = $('#frame'); if (f && f.contentWindow && S.ready) f.contentWindow.postMessage({ type: 'khk-draft', data: S.data }, location.origin); }
++function gotoPreview(id) { const f = $('#frame'); if (f && f.contentWindow && S.ready) f.contentWindow.postMessage({ type: 'khk-goto', id }, location.origin); }
++function saveDraft() {
++  try { dirty() ? localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), base: S.updatedAt, data: S.data })) : localStorage.removeItem(DRAFT_KEY); } catch (e) { /* storage full or blocked */ }
++}
++addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'khk-ready') { S.ready = true; postDraft(); } });
++addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
++
++/* ---------- field widgets ---------- */
++function fieldShell(f, input, extra) {
++  return h('div', { class: 'field' }, h('label', {}, f.label, f.req ? h('em', {}, ' *') : null), input, extra, f.hint ? h('small', { class: 'hint' }, f.hint) : null);
++}
++function textField(f, obj) {
++  const area = f.type === 'area';
++  const i = h(area ? 'textarea' : 'input', { value: obj[f.k] ?? '', rows: area ? (f.rows || 3) : null, type: area ? null : (f.type === 'email' || f.type === 'url' ? f.type : 'text'), placeholder: f.placeholder, 'aria-required': f.req ? 'true' : null });
++  i.addEventListener('input', () => { obj[f.k] = i.value; i.classList.toggle('bad', !!f.req && !i.value.trim()); changed(); });
++  return fieldShell(f, i);
++}
++function selectField(f, obj) {
++  const opts = f.options(S.data);
++  const s = h('select', {}, opts.map(o => h('option', { value: o.value }, o.label)));
++  if (obj[f.k] && !opts.some(o => o.value === obj[f.k])) s.append(h('option', { value: obj[f.k] }, obj[f.k] + ' (missing)'));
++  s.value = obj[f.k] ?? '';
++  s.addEventListener('change', () => { obj[f.k] = s.value; changed(); });
++  return fieldShell(f, s);
++}
++function linesField(f, obj) {
++  const t = h('textarea', { rows: 3, value: (obj[f.k] || []).join('\n') });
++  t.addEventListener('input', () => { obj[f.k] = t.value.split('\n').map(x => x.trim()).filter(Boolean); changed(); });
++  return fieldShell(f, t);
++}
++function tagsField(f, obj) {
++  const wrap = h('div', { class: 'tags' });
++  const arr = () => obj[f.k] = Array.isArray(obj[f.k]) ? obj[f.k] : [];
++  const input = h('input', { type: 'text', placeholder: 'Type and press Enter', 'aria-label': f.label + ' – add' });
++  const add = v => { v = v.trim(); if (v && !arr().includes(v)) { arr().push(v); changed(); draw(); input.focus(); } };
++  const draw = () => {
++    wrap.replaceChildren(...arr().map((t, i) => h('span', { class: 'tag' }, t, h('button', { type: 'button', 'aria-label': 'Remove ' + t, onclick() { arr().splice(i, 1); changed(); draw(); } }, '×'))), input);
++  };
++  input.addEventListener('keydown', e => {
++    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(input.value); input.value = ''; }
++    else if (e.key === 'Backspace' && !input.value && arr().length) { arr().pop(); changed(); draw(); input.focus(); }
++  });
++  input.addEventListener('blur', () => { if (input.value.trim()) { add(input.value); input.value = ''; } });
++  draw();
++  return fieldShell(f, wrap);
++}
++function textlistField(f, obj) {
++  const box = h('div', { class: 'stack' });
++  const arr = () => obj[f.k] = Array.isArray(obj[f.k]) ? obj[f.k] : [];
++  const draw = () => {
++    box.replaceChildren(...arr().map((p, i) => {
++      const t = h('textarea', { rows: 4, value: p });
++      t.addEventListener('input', () => { arr()[i] = t.value; changed(); });
++      return h('div', { class: 'row' }, t, h('button', { type: 'button', class: 'icon-btn danger', title: 'Remove', 'aria-label': 'Remove paragraph', onclick() { arr().splice(i, 1); changed(); draw(); } }, '×'));
++    }), h('button', { type: 'button', class: 'btn ghost', onclick() { arr().push(''); changed(); draw(); } }, '+ Add paragraph'));
++  };
++  draw();
++  return fieldShell(f, box);
++}
++async function pickAndUpload(input, fn, busyLabel) {
++  const files = [...input.files]; input.value = '';
++  if (!files.length) return null;
++  toast(busyLabel || 'Uploading…');
++  try { const out = await fn(files); toast('Uploaded', 'ok'); return out; } catch (e) { fail(e); return null; }
++}
++function imageField(f, obj, max, rerender) {
++  const input = h('input', { type: 'file', accept: 'image/*', hidden: true });
++  const url = obj[f.k];
++  const zone = h('div', { class: 'drop' + (url ? ' has' : ''), tabindex: '0', role: 'button', 'aria-label': 'Upload ' + f.label },
++    url ? h('img', { src: url, alt: '' }) : h('span', {}, 'Click or drop an image'));
++  const run = async files => {
++    if (!files.length) return;
++    toast('Uploading…');
++    try { obj[f.k] = await Store.uploadImage(files[0], max); toast('Uploaded', 'ok'); changed(); rerender(); } catch (e) { fail(e); }
++  };
++  zone.addEventListener('click', () => input.click());
++  zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
++  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
++  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
++  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); run([...e.dataTransfer.files]); });
++  input.addEventListener('change', () => run([...input.files]));
++  const rm = url ? h('button', { type: 'button', class: 'btn ghost danger', onclick() { obj[f.k] = ''; changed(); rerender(); } }, 'Remove') : null;
++  return fieldShell(f, h('div', { class: 'imgfield' }, zone, input, rm));
++}
++function fileField(f, obj, rerender) {
++  const input = h('input', { type: 'file', accept: 'application/pdf', hidden: true });
++  input.addEventListener('change', async () => {
++    const u = await pickAndUpload(input, fs => Store.uploadPdf(fs[0]), 'Uploading PDF…');
++    if (u) { obj[f.k] = u; changed(); rerender(); }
++  });
++  const url = obj[f.k];
++  return fieldShell(f, h('div', { class: 'filefield' },
++    url ? h('a', { href: url, target: '_blank', rel: 'noopener' }, 'View current file') : h('span', { class: 'hint' }, 'No file uploaded'),
++    h('button', { type: 'button', class: 'btn ghost', onclick: () => input.click() }, url ? 'Replace PDF' : 'Upload PDF'), input,
++    url ? h('button', { type: 'button', class: 'btn ghost danger', onclick() { obj[f.k] = ''; changed(); rerender(); } }, 'Remove') : null));
++}
++function galleryField(f, obj, rerender) {
++  const input = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
++  const arr = obj[f.k] = Array.isArray(obj[f.k]) ? obj[f.k] : [];
++  input.addEventListener('change', async () => {
++    const urls = await pickAndUpload(input, async files => { const out = []; for (const x of files) { toast('Uploading ' + x.name + '…'); out.push(await Store.uploadImage(x)); } return out; });
++    if (urls) { arr.push(...urls); changed(); rerender(); }
++  });
++  const grid = h('div', { class: 'gallery' }, arr.map((u, i) => h('div', { class: 'g' }, h('img', { src: u, alt: '', loading: 'lazy' }),
++    h('div', { class: 'gbtn' },
++      i > 0 ? h('button', { type: 'button', title: 'Move left', 'aria-label': 'Move left', onclick() { arr.splice(i - 1, 0, ...arr.splice(i, 1)); changed(); rerender(); } }, '←') : null,
++      h('button', { type: 'button', title: 'Remove', 'aria-label': 'Remove image', class: 'danger', onclick() { arr.splice(i, 1); changed(); rerender(); } }, '×')))));
++  return fieldShell(f, h('div', {}, grid, h('button', { type: 'button', class: 'btn ghost', onclick: () => input.click() }, '+ Add images'), input));
++}
++function buildField(f, obj, rerender) {
++  switch (f.type) {
++    case 'select': return selectField(f, obj);
++    case 'tags': return tagsField(f, obj);
++    case 'textlist': return textlistField(f, obj);
++    case 'lines': return linesField(f, obj);
++    case 'image': return imageField(f, obj, f.max, rerender);
++    case 'file': return fileField(f, obj, rerender);
++    case 'gallery': return galleryField(f, obj, rerender);
++    default: return textField(f, obj);
++  }
++}
++
++/* ---------- blocks ---------- */
++function formBlock(b) {
++  const card = h('section', { class: 'card' }, h('h2', {}, b.title));
++  const obj = ensure(b.path, {});
++  const draw = () => { card.replaceChildren(h('h2', {}, b.title), ...b.fields.map(f => buildField(f, obj, draw))); };
++  draw();
++  return card;
++}
++function listBlock(b) {
++  const L = b.list, card = h('section', { class: 'card' }), arr = ensure(b.path, []);
++  const draw = () => {
++    const items = arr.map((item, i) => {
++      const locked = L.locked && L.locked(item);
++      const open = S.open.has(item);
++      const thumb = L.thumb ? L.thumb(item) : '';
++      const head = h('button', { type: 'button', class: 'item-head', 'aria-expanded': open ? 'true' : 'false', onclick() { open ? S.open.delete(item) : S.open.add(item); draw(); } },
++        L.thumb ? (thumb ? h('img', { class: 'thumb', src: thumb, alt: '' }) : h('span', { class: 'thumb empty' }, svg('image', 16))) : null,
++        h('span', { class: 'ht' }, h('b', {}, L.title(item) || 'Untitled'), L.sub ? h('small', {}, L.sub(item, S.data)) : null),
++        item.hidden ? h('span', { class: 'chip off' }, 'Hidden') : null,
++        h('span', { class: 'chev' }, open ? '▾' : '▸'));
++      const move = (d) => { arr.splice(i + d, 0, ...arr.splice(i, 1)); changed(); draw(); };
++      const tools = h('div', { class: 'tools' },
++        i > 0 ? h('button', { type: 'button', class: 'btn ghost sm', onclick: () => move(-1) }, '↑ Up') : null,
++        i < arr.length - 1 ? h('button', { type: 'button', class: 'btn ghost sm', onclick: () => move(1) }, '↓ Down') : null,
++        L.hideable ? h('button', { type: 'button', class: 'btn ghost sm', onclick() { item.hidden = !item.hidden; changed(); draw(); } }, item.hidden ? 'Show on site' : 'Hide from site') : null,
++        L.hideable ? h('button', { type: 'button', class: 'btn ghost sm', onclick() { const c = clone(item); if (c.id) c.id = 'project-' + Date.now().toString(36); c.headline = (c.headline || '') + ' (copy)'; arr.splice(i + 1, 0, c); S.open.add(c); changed(); draw(); } }, 'Duplicate') : null,
++        !locked ? h('button', { type: 'button', class: 'btn ghost sm danger', onclick() { removeItem(i); } }, 'Delete') : null);
++      const body = open ? h('div', { class: 'item-body' }, ...L.fields.map(f => buildField(f, item, draw)), tools) : null;
++      return h('div', { class: 'item' + (open ? ' open' : '') }, head, body);
++    });
++    card.replaceChildren(h('h2', {}, b.title, h('span', { class: 'count' }, arr.length)),
++      arr.length ? null : h('p', { class: 'hint' }, 'Nothing here yet.'), ...items,
++      !L.max || arr.length < L.max ? h('button', { type: 'button', class: 'btn', onclick() { const it = L.make(S.data); arr.push(it); S.open.add(it); changed(); draw(); } }, L.add) : null);
++  };
++  function removeItem(i) {
++    const item = arr[i];
++    if (L.category) {
++      const used = S.data.items.filter(p => p.category === item.id);
++      const fallback = S.data.categories.find(c => c.id !== 'all' && c.id !== item.id);
++      if (used.length && !confirm(`${used.length} project(s) use this category. They will move to "${fallback ? fallback.label : 'no category'}". Delete it?`)) return;
++      used.forEach(p => p.category = fallback ? fallback.id : '');
++    } else if (!confirm('Delete "' + (L.title(item) || 'this item') + '"? You can still discard all unpublished changes.')) return;
++    arr.splice(i, 1); changed(); draw();
++  }
++  draw();
++  return card;
++}
++
++/* ---------- custom pages ---------- */
++function profilePage() {
++  const root = S.data, card = h('section', { class: 'card' });
++  const draw = () => {
++    root.hidden = Array.isArray(root.hidden) ? root.hidden : [];
++    card.replaceChildren(h('h2', {}, 'Profile photo, CV and colour'),
++      imageField({ k: 'photo', label: 'Profile photo', hint: 'Shown in the hero and in the round avatar. A portrait works best.' }, root, 1200, draw),
++      fileField({ k: 'cv', label: 'CV (PDF, up to 10 MB)', hint: 'Adds a Download CV button to the hero.' }, root, draw),
++      colorField(root));
++  };
++  draw();
++  const vis = h('section', { class: 'card' }, h('h2', {}, 'Sections on the website'), h('p', { class: 'hint' }, 'Turn off a section to hide it (and its menu link) from visitors.'),
++    ...TOGGLES.map(([id, label]) => {
++      const c = h('input', { type: 'checkbox', checked: !root.hidden.includes(id) });
++      c.addEventListener('change', () => { root.hidden = root.hidden.filter(x => x !== id); if (!c.checked) root.hidden.push(id); changed(); });
++      return h('label', { class: 'switch' }, c, h('span', {}, label));
++    }));
++  return [card, vis];
++}
++function colorField(root) {
++  const c = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(root.color || '') ? root.color : '#4f46e5' });
++  const t = h('input', { type: 'text', value: root.color || '', placeholder: '#4F46E5 (default)', maxlength: 7 });
++  const set = v => { root.color = v; changed(); };
++  c.addEventListener('input', () => { t.value = c.value; set(c.value); });
++  t.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(t.value)) { c.value = t.value; set(t.value); } else if (!t.value) set(''); });
++  return fieldShell({ label: 'Accent colour', hint: 'Buttons, highlights and links. Leave empty for the default indigo.' }, h('div', { class: 'colorrow' }, c, t,
++    h('button', { type: 'button', class: 'btn ghost', onclick() { t.value = ''; set(''); } }, 'Reset')));
++}
++function dashboardPage() {
++  const d = S.data, s = d.site, shown = d.items.filter(i => !i.hidden).length;
++  const checks = [
++    ['Profile photo', !!d.photo, 'profile'], ['CV uploaded', !!d.cv, 'profile'],
++    ['3 or more projects', shown >= 3, 'projects'], ['Every project has an image', d.items.length > 0 && d.items.every(i => i.image || (i.gallery || []).length), 'projects'],
++    ['Contact details filled', !!(s.contact.email && s.contact.phone), 'contact']];
++  const done = checks.filter(c => c[1]).length, pct = Math.round(done / checks.length * 100);
++  return [
++    h('section', { class: 'card hello' }, h('h2', {}, 'Welcome back'),
++      h('p', {}, 'Edit anything on the left, watch it change in the preview on the right, then press ', h('b', {}, 'Publish'), '. Your website updates straight away.'),
++      h('div', { class: 'quick' }, h('button', { type: 'button', class: 'btn', onclick() { go('projects'); } }, 'Manage projects'), h('a', { class: 'btn ghost', href: '../', target: '_blank', rel: 'noopener' }, 'Open website'))),
++    h('div', { class: 'stats' },
++      h('div', { class: 'stat' }, h('b', {}, shown), h('span', {}, 'Projects on the site')),
++      h('div', { class: 'stat' }, h('b', {}, Math.max(0, d.categories.length - 1)), h('span', {}, 'Categories')),
++      h('div', { class: 'stat' }, h('b', {}, S.updatedAt ? new Date(S.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never'), h('span', {}, 'Last published'))),
++    h('section', { class: 'card' }, h('h2', {}, 'Portfolio progress ', h('span', { class: 'count' }, pct + '%')),
++      h('div', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
++      h('ul', { class: 'checks' }, checks.map(([l, ok, to]) => h('li', { class: ok ? 'ok' : '' }, h('span', {}, ok ? '✓' : '○'), ' ', l, ok ? null : h('button', { type: 'button', class: 'link', onclick: () => go(to) }, 'Fix'))))),
++    S.firstRun ? h('section', { class: 'card note' }, h('b', {}, 'First time publishing.'), ' Your current website content was copied here. Press Publish once to move it into the database; after that every change you publish appears on the site.') : null
++  ];
++}
++function settingsExtra() {
++  const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
++  file.addEventListener('change', async () => {
++    const f = file.files[0]; file.value = '';
++    if (!f) return;
++    try {
++      const j = JSON.parse(await f.text());
++      if (!Array.isArray(j.items) || !Array.isArray(j.categories)) throw new Error('This is not a portfolio backup file');
++      if (!confirm('Replace everything in the editor with this backup? Nothing goes live until you press Publish.')) return;
++      S.data = Store.merge(await Store.bundled(), j); changed(); render(); toast('Backup loaded. Review it, then Publish.', 'ok');
++    } catch (e) { toast(e.message, 'err'); }
++  });
++  return h('section', { class: 'card' }, h('h2', {}, 'Backup'),
++    h('p', { class: 'hint' }, 'Download a copy of all your content, or load one back in. Restoring only fills the editor, so nothing changes on the website until you Publish.'),
++    h('div', { class: 'quick' },
++      h('button', { type: 'button', class: 'btn', onclick() {
++        const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S.data, null, 2)], { type: 'application/json' })), download: 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
++        document.body.append(a); a.click(); a.remove();
++      } }, 'Download backup'),
++      h('button', { type: 'button', class: 'btn ghost', onclick: () => file.click() }, 'Restore from backup'), file),
++    h('p', { class: 'hint' }, 'Signed in as ' + ((Auth.user() || {}).email || 'admin') + '.'));
++}
++
++/* ---------- pages ---------- */
++function render() {
++  const page = PAGES.find(p => p.id === S.page) || PAGES[0], main = $('#editor');
++  document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('on', b.dataset.id === page.id); b.setAttribute('aria-current', b.dataset.id === page.id ? 'page' : 'false'); });
++  const nodes = [h('h1', {}, page.label)];
++  if (page.custom === 'dashboard') nodes.push(...dashboardPage());
++  if (page.custom === 'profile') nodes.push(...profilePage());
++  (page.blocks || []).forEach(b => nodes.push(b.list ? listBlock(b) : formBlock(b)));
++  if (page.custom === 'settings') nodes.push(settingsExtra());
++  main.replaceChildren(...nodes.filter(Boolean));
++  main.scrollTop = 0; scrollTo(0, 0);
++  gotoPreview(page.goto);
++  updateStatus();
++}
++function go(id) { S.page = id; history.replaceState(null, '', '#' + id); render(); document.body.classList.remove('show-preview'); }
++
++/* ---------- publish ---------- */
++function problems() {
++  const out = [], d = S.data;
++  if (!(d.site.hero.name || '').trim()) out.push('Hero: your name is empty');
++  d.items.forEach((p, i) => { if (!(p.headline || '').trim()) out.push('Project ' + (i + 1) + ' has no title'); });
++  d.categories.forEach(c => { if (c.id !== 'all' && !(c.label || '').trim()) out.push('A category has no name'); });
++  const em = (d.site.contact.email || '').trim();
++  if (em && !/^\S+@\S+\.\S+$/.test(em)) out.push('Contact: the email address looks wrong');
++  return out;
++}
++async function publish() {
++  if (S.busy || !dirty()) return;
++  const bad = problems();
++  if (bad.length) return toast('Fix first: ' + bad[0], 'err');
++  S.busy = true; $('#publish').textContent = 'Publishing…'; updateStatus();
++  try {
++    const cur = await Store.updatedAt();
++    if (S.updatedAt && cur && cur !== S.updatedAt && !confirm('The website was changed somewhere else (another device or tab) after you opened this page. Publish anyway and overwrite those changes?')) throw Object.assign(new Error('Publish cancelled'), { quiet: true });
++    S.data.items.forEach(p => { if (!p.id) p.id = 'project-' + Date.now().toString(36); });
++    const row = await Store.save(S.data);
++    S.updatedAt = row ? row.updated_at : new Date().toISOString(); S.firstRun = false;
++    S.snap = JSON.stringify(S.data); saveDraft();
++    toast('Published. Your website is updated.', 'ok');
++  } catch (e) { if (!e.quiet) fail(e); }
++  S.busy = false; $('#publish').textContent = 'Publish'; updateStatus();
++  if (S.page === 'dashboard') render();
++}
++
++/* ---------- start ---------- */
++function buildNav() {
++  $('#nav').replaceChildren(...PAGES.map(p => h('button', { type: 'button', 'data-id': p.id, onclick: () => go(p.id) }, svg(p.icon), h('span', {}, p.label))));
++}
++async function start() {
++  buildNav();
++  $('#publish').onclick = publish;
++  $('#out').onclick = () => { if (!dirty() || confirm('You have unpublished changes. Sign out anyway?')) { Auth.logout(); location.replace('../login/'); } };
++  $('#discard').onclick = () => { if (confirm('Throw away all unpublished changes?')) { S.data = JSON.parse(S.snap); saveDraft(); render(); postDraft(); } };
++  $('#toggle-preview').onclick = () => document.body.classList.toggle('show-preview');
++  document.querySelectorAll('[data-device]').forEach(b => b.onclick = () => {
++    document.querySelectorAll('[data-device]').forEach(x => x.classList.toggle('on', x === b));
++    $('#frame-wrap').dataset.device = b.dataset.device;
++  });
++  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); publish(); } });
++  try {
++    const r = await Store.load();
++    S.data = r.data; S.updatedAt = r.updatedAt; S.firstRun = r.firstRun; S.snap = JSON.stringify(S.data);
++  } catch (e) { return fail(e); }
++  const email = (Auth.user() || {}).email; if (email) $('#who').textContent = email;
++  const hash = location.hash.slice(1); if (PAGES.some(p => p.id === hash)) S.page = hash;
++  $('#frame').src = '../?preview=1';
++  $('#loading').hidden = true;
++  render();
++  // A draft that was never published (closed tab, crash) is offered back.
++  try {
++    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
++    if (d && d.base === S.updatedAt && JSON.stringify(d.data) !== S.snap) {
++      const bar = $('#restore');
++      $('#restore-when').textContent = new Date(d.at).toLocaleString();
++      bar.hidden = false;
++      $('#restore-yes').onclick = () => { S.data = Store.merge({}, d.data); bar.hidden = true; render(); postDraft(); updateStatus(); toast('Draft restored', 'ok'); };
++      $('#restore-no').onclick = () => { bar.hidden = true; localStorage.removeItem(DRAFT_KEY); };
++    }
++  } catch (e) { /* ignore a broken draft */ }
++}
++start();
+diff --git a/js/admin/auth.js b/js/admin/auth.js
+index 4111827..a6099ed 100644
+--- a/js/admin/auth.js
++++ b/js/admin/auth.js
+@@ -1,24 +1,24 @@
+-// Supabase Auth login. Only users with app_metadata.role = 'admin' can write (enforced by database policies).
+-const SB_URL = 'https://gxnjvdkzmuxyupeltecl.supabase.co';
+-const SB_KEY = 'sb_publishable_D0-fQ4M_VJ6S0opZu3W69g_fVlpCvIW'; // public by design
++// Supabase Auth (email + password). Only users whose app_metadata.role is "admin" may sign in here,
++// and the database rules enforce the same thing on every write.
+ const Auth = {
+-  sessKey: 'khk_sb_session',
+-  read() { try { return JSON.parse(sessionStorage.getItem(this.sessKey)) || {}; } catch (e) { return {}; } },
++  key: 'khk_admin_session',
++  read() { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+   get() { return this.read().access_token || ''; },
++  user() { return this.read().user || null; },
++  logout() { try { localStorage.removeItem(this.key); } catch (e) { /* storage blocked */ } },
+   require() { if (!this.get()) location.replace('../login/'); },
+-  logout() { try { sessionStorage.removeItem(this.sessKey); } catch (e) {} },
+   async grant(type, body) {
+     const r = await fetch(SB_URL + '/auth/v1/token?grant_type=' + type, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+     const j = await r.json().catch(() => ({}));
+     if (!r.ok) throw new Error(j.msg || j.error_description || 'Login failed');
+     if ((j.user.app_metadata || {}).role !== 'admin') throw new Error('This account is not an admin');
+-    sessionStorage.setItem(this.sessKey, JSON.stringify(j));
++    localStorage.setItem(this.key, JSON.stringify(j));
+   },
+   login(email, password) { return this.grant('password', { email, password }); },
+-  // Access tokens expire (about an hour), so refresh shortly before that.
++  // Access tokens last about an hour, so refresh a minute before they expire.
+   async token() {
+     const s = this.read();
+-    if (s.expires_at && s.expires_at * 1000 < Date.now() + 60000) await this.grant('refresh_token', { refresh_token: s.refresh_token });
++    if (s.refresh_token && s.expires_at && s.expires_at * 1000 < Date.now() + 60000) await this.grant('refresh_token', { refresh_token: s.refresh_token });
+     return this.get();
+   }
+ };
+diff --git a/js/admin/config.js b/js/admin/config.js
+new file mode 100644
+index 0000000..28a4e16
+--- /dev/null
++++ b/js/admin/config.js
+@@ -0,0 +1,4 @@
++// Supabase project used for login, content and image storage. The publishable key is public by design:
++// real protection comes from the row-level-security rules in supabase/setup.sql.
++const SB_URL = 'https://gxnjvdkzmuxyupeltecl.supabase.co';
++const SB_KEY = 'sb_publishable_D0-fQ4M_VJ6S0opZu3W69g_fVlpCvIW';
+diff --git a/js/admin/dashboard.js b/js/admin/dashboard.js
+deleted file mode 100644
+index fd3e057..0000000
+--- a/js/admin/dashboard.js
++++ /dev/null
+@@ -1,53 +0,0 @@
+-// Dashboard: progress card, and one tile per section found on the website.
+-const baseStats = renderStats;
+-renderStats = function () {
+-  baseStats();
+-  const items = Store.data.items;
+-  const checks = [
+-    ['3+ projects', items.length >= 3],
+-    ['Project designs', items.some(i => (i.gallery || []).length)],
+-    ['Project video', items.some(i => (i.videos || []).length)],
+-    ['All overviews', items.length > 0 && items.every(i => i.overview)],
+-    ['Categories', Store.data.categories.length > 1]
+-  ];
+-  const done = checks.filter(c => c[1]).length, pct = Math.round(done / checks.length * 100);
+-  document.getElementById('progress').innerHTML = `<div class="ring" style="background:conic-gradient(var(--brand) ${pct}%,var(--soft) 0)"><b>${pct}%</b></div>
+-    <div><h3>Portfolio progress</h3><small>${done} of ${checks.length} done</small></div>
+-    <div class="checks">${checks.map(([l, ok]) => `<span class="${ok ? '' : 'todo'}">${ok ? '✓' : '+'} ${l}</span>`).join('')}</div>`;
+-};
+-
+-async function editSection(section) {
+-  if (!Store.data) return;
+-  try {
+-    if (!document.getElementById('site').children.length) await loadSite();
+-    const wanted = new Set(), walk = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+-    const add = (type, v) => wanted.add(type + ': ' + v.slice(0, 80));
+-    while (walk.nextNode()) add('Text', walk.currentNode.nodeValue.trim());
+-    section.querySelectorAll('img[src]').forEach(e => add('Image', e.getAttribute('src')));
+-    section.querySelectorAll('a[href]').forEach(e => add('Link', e.getAttribute('href')));
+-    [...document.getElementById('site').children].forEach(row => row.hidden = !wanted.has(row.querySelector('label').textContent));
+-    document.getElementById('sitecard').scrollIntoView({ behavior: 'smooth' });
+-  } catch (e) { toast(e.message); }
+-}
+-document.getElementById('loadSite').addEventListener('click', () => {
+-  if (Store.data) loadSite().catch(e => toast(e.message));
+-});
+-
+-(async () => {
+-  const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
+-  const doc = new DOMParser().parseFromString(html, 'text/html');
+-  doc.querySelectorAll('script,style,svg,#projects-grid,#filter-bar,#project-modal').forEach(e => e.remove());
+-  doc.querySelectorAll('body > header, body > nav, section[id], body > footer').forEach(section => {
+-    const name = (section.id || section.tagName.toLowerCase()).replace(/[-_]/g, ' ');
+-    const link = document.createElement('a');
+-    link.textContent = name;
+-    link.onclick = () => editSection(section);
+-    document.getElementById('pages').appendChild(link);
+-    const tile = document.createElement('button');
+-    tile.className = 'tile';
+-    tile.innerHTML = '<i>✎</i>';
+-    tile.append(name);
+-    tile.onclick = () => editSection(section);
+-    document.getElementById('tiles').appendChild(tile);
+-  });
+-})().catch(() => toast('Could not read the website sections'));
+diff --git a/js/admin/extra.js b/js/admin/extra.js
+deleted file mode 100644
+index 6261615..0000000
+--- a/js/admin/extra.js
++++ /dev/null
+@@ -1,56 +0,0 @@
+-// Extra editors: design gallery, videos, and site-wide text / image / link editing.
+-const baseEdit = editItem, baseApply = applyItem;
+-const src = u => /^(https?:|data:)/.test(u) ? u : '../' + u.replace(/^\//, '');
+-
+-editItem = function (i) {
+-  baseEdit(i);
+-  const it = Store.data.items[i], box = document.createElement('div');
+-  box.innerHTML = `<label>Designs (select several images)</label><input type="file" id="f-gallery" accept="image/*" multiple>
+-    <div id="g-list">${(it.gallery || []).map(u => `<span data-url="${esc(u)}"><img class="thumb" src="${esc(src(u))}"><button class="danger sm">Remove</button></span>`).join('')}</div>
+-    <label>Video links, one per line (YouTube, Vimeo, Google Drive, .mp4)</label><textarea id="f-videos">${esc((it.videos || []).join('\n'))}</textarea>`;
+-  const ed = document.getElementById('editor');
+-  ed.insertBefore(box, ed.lastElementChild);
+-  box.querySelectorAll('[data-url] button').forEach(b => b.onclick = () => {
+-    it.gallery.splice(it.gallery.indexOf(b.parentNode.dataset.url), 1); b.parentNode.remove();
+-  });
+-};
+-
+-applyItem = async function (i) {
+-  const it = Store.data.items[i];
+-  it.videos = document.getElementById('f-videos').value.split('\n').map(s => s.trim()).filter(Boolean);
+-  const input = document.getElementById('f-gallery');
+-  try {
+-    for (const f of input.files) { toast('Uploading ' + f.name); (it.gallery = it.gallery || []).push(await GH.uploadImage(f)); }
+-  } catch (e) { return toast(e.message); }
+-  input.value = '';
+-  return baseApply(i);
+-};
+-
+-async function loadSite() {
+-  const doc = new DOMParser().parseFromString(await (await fetch('../index.html', { cache: 'no-store' })).text(), 'text/html');
+-  doc.querySelectorAll('script,style,svg,#projects-grid,#filter-bar,#project-modal').forEach(e => e.remove());
+-  const texts = new Set(), walk = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+-  while (walk.nextNode()) { const t = walk.currentNode.nodeValue.trim(); if (t) texts.add(t); }
+-  const attrs = (sel, a) => new Set([...doc.querySelectorAll(sel)].map(e => e.getAttribute(a)));
+-  const el = document.getElementById('site');
+-  el.innerHTML = '';
+-  [['texts', 'Text', texts], ['images', 'Image', attrs('img[src]', 'src')], ['links', 'Link', attrs('a[href]', 'href')]].forEach(([key, title, set]) => {
+-    const map = Store.data[key] = Store.data[key] || {};
+-    set.forEach(orig => {
+-      const row = document.createElement('div');
+-      row.innerHTML = `<label>${title}: ${esc(orig.slice(0, 80))}</label><textarea rows="2">${esc(map[orig] ?? orig)}</textarea>`;
+-      const box = row.querySelector('textarea');
+-      const set1 = v => { if (v === orig) delete map[orig]; else map[orig] = v; };
+-      box.oninput = () => set1(box.value);
+-      if (key === 'images') {
+-        const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*';
+-        file.onchange = async () => {
+-          try { toast('Uploading...'); box.value = await GH.uploadImage(file.files[0]); set1(box.value); toast('Uploaded'); } catch (e) { toast(e.message); }
+-        };
+-        row.appendChild(file);
+-      }
+-      el.appendChild(row);
+-    });
+-  });
+-}
+-document.getElementById('loadSite').onclick = () => Store.data && loadSite().catch(e => toast(e.message));
+diff --git a/js/admin/github.js b/js/admin/github.js
+deleted file mode 100644
+index c233e8b..0000000
+--- a/js/admin/github.js
++++ /dev/null
+@@ -1,40 +0,0 @@
+-// Data and images live in Supabase. (The name GH is kept so the other admin scripts do not change.)
+-const GH = {
+-  async call(path, options = {}) {
+-    const headers = { apikey: SB_KEY, Authorization: 'Bearer ' + await Auth.token(), ...options.headers };
+-    const r = await fetch(SB_URL + path, { ...options, headers });
+-    const j = await r.json().catch(() => ({}));
+-    if (!r.ok) throw new Error(r.status === 401 ? '401 session expired' : j.message || 'Request failed (' + r.status + ')');
+-    return j;
+-  },
+-  async getFile() {
+-    const rows = await this.call('/rest/v1/portfolio?id=eq.1&select=data');
+-    if (rows.length) return { text: JSON.stringify(rows[0].data) };
+-    // First run: start from the data the site shows now. The first Publish copies it into Supabase.
+-    const r = await fetch('/api/portfolio', { cache: 'no-store' });
+-    if (!r.ok) throw new Error('Could not load the current site data');
+-    return { text: await r.text() };
+-  },
+-  putFile(text) {
+-    return this.call('/rest/v1/portfolio', {
+-      method: 'POST',
+-      headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
+-      body: JSON.stringify({ id: 1, data: JSON.parse(text), updated_at: new Date().toISOString() })
+-    });
+-  },
+-  // Resize big photos in the browser (max 1600px JPEG) so uploads stay small.
+-  async resize(file) {
+-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Not a readable image')); i.src = URL.createObjectURL(file); });
+-    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+-    const x = c.getContext('2d');
+-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); // transparent PNGs get white, not black
+-    x.drawImage(img, 0, 0, c.width, c.height);
+-    return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+-  },
+-  async uploadImage(file) {
+-    const name = Date.now() + '-' + file.name.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '.jpg';
+-    await this.call('/storage/v1/object/media/' + name, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: await this.resize(file) });
+-    return SB_URL + '/storage/v1/object/public/media/' + name;
+-  }
+-};
+diff --git a/js/admin/profile.js b/js/admin/profile.js
+deleted file mode 100644
+index b1d5dd2..0000000
+--- a/js/admin/profile.js
++++ /dev/null
+@@ -1,34 +0,0 @@
+-// Profile photo, CV, accent colour and section visibility.
+-const profileCard = document.createElement('div');
+-profileCard.className = 'card';
+-profileCard.id = 'profile';
+-document.getElementById('progress').after(profileCard);
+-
+-function renderProfile() {
+-  const d = Store.data, hidden = d.hidden || [];
+-  profileCard.innerHTML = `<h3>Profile, CV and appearance</h3>
+-    <label>Profile photo</label>${d.photo ? `<img class="thumb" src="${esc(d.photo)}"> <button class="danger sm" data-del="photo">Remove</button>` : ''}<input type="file" id="p-photo" accept="image/*">
+-    <label>CV (PDF, up to 10 MB)</label>${d.cv ? `<a href="${esc(d.cv)}" target="_blank">View current CV</a> <button class="danger sm" data-del="cv">Remove</button>` : ''}<input type="file" id="p-cv" accept="application/pdf">
+-    <label>Website accent colour</label><input type="color" id="p-color" value="${esc(d.color || '#d1346f')}">
+-    <label>Show these sections</label>${['about', 'services', 'portfolio', 'contact'].map(s => `<label><input type="checkbox" data-sec="${s}" ${hidden.includes(s) ? '' : 'checked'} style="width:auto"> ${s}</label>`).join('')}
+-    <small>Press Publish changes after editing.</small>`;
+-  const upload = (id, key, send) => document.getElementById(id).onchange = async e => {
+-    const file = e.target.files[0];
+-    if (!file) return;
+-    try { toast('Uploading...'); d[key] = await send(file); renderProfile(); toast('Uploaded. Now press Publish changes.'); } catch (err) { toast(err.message); }
+-  };
+-  upload('p-photo', 'photo', f => GH.uploadImage(f));
+-  upload('p-cv', 'cv', async f => {
+-    if (f.type !== 'application/pdf') throw new Error('Choose a PDF file');
+-    const name = Date.now() + '-cv.pdf';
+-    await GH.call('/storage/v1/object/media/' + name, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: f });
+-    return SB_URL + '/storage/v1/object/public/media/' + name;
+-  });
+-  profileCard.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { delete d[b.dataset.del]; renderProfile(); });
+-  document.getElementById('p-color').onchange = e => d.color = e.target.value;
+-  profileCard.querySelectorAll('[data-sec]').forEach(c => c.onchange = () => {
+-    d.hidden = [...profileCard.querySelectorAll('[data-sec]')].filter(x => !x.checked).map(x => x.dataset.sec);
+-  });
+-}
+-const statsBeforeProfile = renderStats;
+-renderStats = function () { statsBeforeProfile(); renderProfile(); };
+diff --git a/js/admin/projects.js b/js/admin/projects.js
+deleted file mode 100644
+index ea46206..0000000
+--- a/js/admin/projects.js
++++ /dev/null
+@@ -1,68 +0,0 @@
+-// Projects + categories editor UI. State lives in Store.data ({categories, items}).
+-const Store = { data: null, sha: null, editing: -1 };
+-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+-
+-function renderCats() {
+-  const el = document.getElementById('cats');
+-  el.innerHTML = Store.data.categories.map((c, i) => `
+-    <div class="item"><div style="flex:1"><input data-cat="${i}" value="${esc(c.label)}"><small>id: ${esc(c.id)}</small></div>
+-    ${c.id === 'all' ? '' : `<button class="danger sm" onclick="delCat(${i})">Delete</button>`}</div>`).join('');
+-  el.querySelectorAll('[data-cat]').forEach(inp => inp.oninput = () => Store.data.categories[inp.dataset.cat].label = inp.value);
+-}
+-function addCat() {
+-  const label = prompt('Category name?'); if (!label) return;
+-  const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cat' + Date.now();
+-  Store.data.categories.push({ id, label }); renderCats(); renderList();
+-}
+-function delCat(i) {
+-  if (confirm('Delete this category? Projects keep their data but will not show under it.')) { Store.data.categories.splice(i, 1); renderCats(); }
+-}
+-function catLabel(id) { return (Store.data.categories.find(c => c.id === id) || {}).label || id; }
+-function renderStats() {
+-  const d = Store.data, withImg = d.items.filter(i => i.image).length;
+-  document.getElementById('stats').innerHTML = [['Projects', d.items.length], ['Categories', d.categories.length - 1], ['With cover photo', withImg]]
+-    .map(([l, n]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+-}
+-function renderList() {
+-  renderStats();
+-  document.getElementById('list').innerHTML = Store.data.items.map((it, i) => `
+-    <div class="item"><div><b>${esc(it.headline)}</b><br><span class="pill">${esc(catLabel(it.category))}</span> <small>${esc(it.platform)}</small></div>
+-    <div class="actions"><button class="alt sm" onclick="moveItem(${i},-1)">↑</button><button class="alt sm" onclick="moveItem(${i},1)">↓</button>
+-    <button class="sm" onclick="editItem(${i})">Edit</button><button class="danger sm" onclick="delItem(${i})">Delete</button></div></div>`).join('') || '<small>No projects yet.</small>';
+-}
+-function moveItem(i, d) {
+-  const a = Store.data.items, j = i + d; if (j < 0 || j >= a.length) return;
+-  [a[i], a[j]] = [a[j], a[i]]; renderList();
+-}
+-function delItem(i) { if (confirm('Delete this project?')) { Store.data.items.splice(i, 1); closeEditor(); renderList(); } }
+-function addItem() {
+-  Store.data.items.push({ id: 'project-' + Date.now(), category: Store.data.categories[1]?.id || 'all', badge: 'NEW', platform: '', headline: 'New project', context: '', overview: '', deliverables: [], tools: [], image: '' });
+-  renderList(); editItem(Store.data.items.length - 1);
+-}
+-function closeEditor() { Store.editing = -1; document.getElementById('editor').style.display = 'none'; }
+-function editItem(i) {
+-  Store.editing = i; const it = Store.data.items[i], ed = document.getElementById('editor');
+-  const cats = Store.data.categories.filter(c => c.id !== 'all').map(c => `<option value="${esc(c.id)}" ${c.id === it.category ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
+-  ed.style.display = 'block';
+-  ed.innerHTML = `<h3>Edit project</h3>
+-    <label>Headline</label><input id="f-headline" value="${esc(it.headline)}">
+-    <div class="row"><div><label>Category</label><select id="f-category">${cats}</select></div><div><label>Badge text</label><input id="f-badge" value="${esc(it.badge)}"></div></div>
+-    <div class="row"><div><label>Sub-title (platform)</label><input id="f-platform" value="${esc(it.platform)}"></div><div><label>Context / years</label><input id="f-context" value="${esc(it.context)}"></div></div>
+-    <label>Overview</label><textarea id="f-overview">${esc(it.overview)}</textarea>
+-    <label>Deliverables (one per line)</label><textarea id="f-deliverables">${esc((it.deliverables || []).join('\n'))}</textarea>
+-    <label>Tools / skills (comma separated)</label><input id="f-tools" value="${esc((it.tools || []).join(', '))}">
+-    <label>Cover image (replaces the default graphic)</label><input type="file" id="f-file" accept="image/*">
+-    ${it.image ? `<img class="thumb" src="${it.image.startsWith('http') ? esc(it.image) : '../' + esc(it.image)}"> <button class="alt" onclick="Store.data.items[${i}].image='';editItem(${i})">Remove image</button>` : ''}
+-    <div class="actions" style="margin-top:14px"><button onclick="applyItem(${i})">Apply</button><button class="alt" onclick="closeEditor()">Cancel</button></div>`;
+-  ed.scrollIntoView({ behavior: 'smooth' });
+-}
+-async function applyItem(i) {
+-  const it = Store.data.items[i], v = id => document.getElementById(id).value;
+-  it.headline = v('f-headline'); it.category = v('f-category'); it.badge = v('f-badge'); it.platform = v('f-platform');
+-  it.context = v('f-context'); it.overview = v('f-overview');
+-  it.deliverables = v('f-deliverables').split('\n').map(s => s.trim()).filter(Boolean);
+-  it.tools = v('f-tools').split(',').map(s => s.trim()).filter(Boolean);
+-  const f = document.getElementById('f-file').files[0];
+-  if (f) { toast('Uploading image...'); try { it.image = await GH.uploadImage(f); } catch (e) { return toast(e.message); } }
+-  closeEditor(); renderList(); toast('Applied. Press "Publish changes" to go live.');
+-}
+diff --git a/js/admin/schema.js b/js/admin/schema.js
+new file mode 100644
+index 0000000..3791b1b
+--- /dev/null
++++ b/js/admin/schema.js
+@@ -0,0 +1,104 @@
++// What the admin can edit. Each page is a list of blocks: a form for one object, or a repeatable list.
++// path points inside the data (site.hero = data.site.hero); goto is the website section shown in the live preview.
++const ICONS = {
++  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
++  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
++  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
++  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
++  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
++  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
++  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
++  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>',
++  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
++  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
++};
++
++const catOptions = d => d.categories.filter(c => c.id !== 'all').map(c => ({ value: c.id, label: c.label }));
++
++const PROJECT_FIELDS = [
++  { k: 'headline', label: 'Project title', req: true },
++  { k: 'category', label: 'Category', type: 'select', options: catOptions },
++  { k: 'platform', label: 'Subtitle', hint: 'Shown above the title on the card, e.g. "Logo & Visual Identity System".' },
++  { k: 'context', label: 'Where and when', hint: 'e.g. "Commercial branding (2021–Present)".' },
++  { k: 'overview', label: 'Overview', type: 'area', rows: 4 },
++  { k: 'image', label: 'Cover image', type: 'image', hint: 'Shown on the project card. If empty, the first design below is used.' },
++  { k: 'gallery', label: 'Designs', type: 'gallery', hint: 'Shown in the project window. Select several images at once.' },
++  { k: 'videos', label: 'Video links', type: 'lines', hint: 'One per line. YouTube, Vimeo, Google Drive or .mp4 links.' },
++  { k: 'deliverables', label: 'What you delivered', type: 'lines', hint: 'One per line.' },
++  { k: 'tools', label: 'Tools', type: 'tags' }
++];
++
++const PAGES = [
++  { id: 'dashboard', label: 'Dashboard', icon: 'home', goto: 'home', custom: 'dashboard' },
++  { id: 'profile', label: 'Profile & theme', icon: 'user', goto: 'home', custom: 'profile' },
++  { id: 'hero', label: 'Header & hero', icon: 'star', goto: 'home', blocks: [
++    { title: 'Header', path: 'site.header', fields: [
++      { k: 'brand', label: 'Brand name', hint: 'Shown at the top left of the site.' },
++      { k: 'initials', label: 'Avatar letters', hint: 'Shown in the round avatar until you upload a profile photo.' },
++      { k: 'button', label: 'Top button text' }] },
++    { title: 'Hero', path: 'site.hero', fields: [
++      { k: 'badge', label: 'Badge', hint: 'The small pill above your name. Leave empty to hide it.' },
++      { k: 'greeting', label: 'Greeting' }, { k: 'name', label: 'Your name', req: true },
++      { k: 'intro', label: 'Line before your role' }, { k: 'role', label: 'Role' },
++      { k: 'description', label: 'Description', type: 'area', rows: 2 },
++      { k: 'subline', label: 'Second line', hint: 'Wrap words in **double stars** to make them bold.' },
++      { k: 'primaryButton', label: 'First button' },
++      { k: 'secondaryButton', label: 'Second button', hint: 'Replaced by a Download CV button when you upload a CV.' },
++      { k: 'toolsHeading', label: 'Tools heading' }, { k: 'tools', label: 'Tools', type: 'tags' },
++      { k: 'location', label: 'Location' }] },
++    { title: 'Hero highlight cards', path: 'site.hero.stats', list: { add: '+ Add card', max: 2, title: x => x.value ? x.value + ' ' + (x.label || '') : 'New card', make: () => ({ value: '', label: '' }),
++      fields: [{ k: 'value', label: 'Big text', hint: 'e.g. 5+' }, { k: 'label', label: 'Label' }] } }
++  ] },
++  { id: 'about', label: 'About', icon: 'info', goto: 'about', blocks: [
++    { title: 'About', path: 'site.about', fields: [
++      { k: 'tag', label: 'Small tag' }, { k: 'heading', label: 'Heading' },
++      { k: 'paragraphs', label: 'Paragraphs', type: 'textlist', hint: 'Wrap words in **double stars** to make them bold.' },
++      { k: 'skills', label: 'Skills', type: 'tags' }] },
++    { title: 'Number cards', path: 'site.about.stats', list: { add: '+ Add card', title: x => x.value ? x.value + ' ' + (x.label || '') : 'New card', make: () => ({ value: '', label: '' }),
++      fields: [{ k: 'value', label: 'Big text', hint: 'e.g. 147' }, { k: 'label', label: 'Label' }] } }
++  ] },
++  { id: 'experience', label: 'Experience & education', icon: 'briefcase', goto: 'about', blocks: [
++    { title: 'Experience', path: 'site.experience', list: { add: '+ Add job', title: x => x.title || 'New job', sub: x => x.company || '', make: () => ({ date: '', place: '', title: '', company: '', details: '' }),
++      fields: [{ k: 'title', label: 'Job title' }, { k: 'company', label: 'Company' }, { k: 'date', label: 'Dates' }, { k: 'place', label: 'Place' }, { k: 'details', label: 'Details', type: 'area', rows: 4 }] } },
++    { title: 'Education', path: 'site.education', fields: [
++      { k: 'label', label: 'Card label' }, { k: 'degree', label: 'Degree' }, { k: 'score', label: 'Result (CGPA etc.)' },
++      { k: 'details', label: 'Details', type: 'area', rows: 3 }, { k: 'badges', label: 'Certificates and roles', type: 'tags' }] }
++  ] },
++  { id: 'services', label: 'Services', icon: 'grid', goto: 'services', blocks: [
++    { title: 'Section text', path: 'site.services', fields: [{ k: 'tag', label: 'Small tag' }, { k: 'heading', label: 'Heading' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }] },
++    { title: 'Services', path: 'site.services.items', list: { add: '+ Add service', title: x => x.title || 'New service', make: () => ({ title: '', description: '', category: '' }),
++      fields: [{ k: 'title', label: 'Title' }, { k: 'description', label: 'Description', type: 'area', rows: 3 },
++        { k: 'category', label: 'Project category for "See my work"', type: 'select', options: d => [{ value: 'all', label: 'All work' }, ...catOptions(d)] }] } }
++  ] },
++  { id: 'process', label: 'Process', icon: 'layers', goto: 'process', blocks: [
++    { title: 'Section text', path: 'site.process', fields: [{ k: 'tag', label: 'Small tag' }, { k: 'heading', label: 'Heading' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }] },
++    { title: 'Steps', path: 'site.process.steps', list: { add: '+ Add step', title: x => x.title || 'New step', make: () => ({ title: '', description: '' }),
++      fields: [{ k: 'title', label: 'Title' }, { k: 'description', label: 'Description', type: 'area', rows: 3 }] } }
++  ] },
++  { id: 'projects', label: 'Projects', icon: 'image', goto: 'portfolio', blocks: [
++    { title: 'Section text', path: 'site.portfolio', fields: [{ k: 'tag', label: 'Small tag' }, { k: 'heading', label: 'Heading' }] },
++    { title: 'Projects', path: 'items', list: { add: '+ Add project', title: x => x.headline || 'Untitled project', sub: (x, d) => (d.categories.find(c => c.id === x.category) || {}).label || '', thumb: x => x.image || (x.gallery || [])[0] || '', hideable: true,
++      make: d => ({ id: 'project-' + Date.now().toString(36), category: (catOptions(d)[0] || {}).value || '', badge: '', platform: '', headline: 'New project', context: '', overview: '', image: '', gallery: [], videos: [], deliverables: [], tools: [], graphic: '' }),
++      fields: PROJECT_FIELDS } },
++    { title: 'Filter categories', path: 'categories', list: { add: '+ Add category', title: x => x.label || 'New category', locked: x => x.id === 'all', category: true,
++      make: () => ({ id: 'cat-' + Date.now().toString(36), label: '' }), fields: [{ k: 'label', label: 'Category name', req: true }] } }
++  ] },
++  { id: 'contact', label: 'Contact & footer', icon: 'mail', goto: 'contact', blocks: [
++    { title: 'Contact', path: 'site.contact', fields: [
++      { k: 'tag', label: 'Small tag' }, { k: 'heading', label: 'Heading' }, { k: 'intro', label: 'Intro', type: 'area', rows: 3 },
++      { k: 'phone', label: 'Phone (as shown)' }, { k: 'phoneLink', label: 'Phone for tap-to-call', hint: 'With country code, e.g. +8801679028345.' },
++      { k: 'email', label: 'Email', type: 'email', hint: 'The contact form and "copy email" buttons use this address.' },
++      { k: 'linkedin', label: 'LinkedIn link', type: 'url' }, { k: 'linkedinLabel', label: 'LinkedIn text as shown' },
++      { k: 'address', label: 'Address' },
++      { k: 'whatsapp', label: 'WhatsApp number', hint: 'Digits only with country code, e.g. 8801679028345. Leave empty to hide the WhatsApp button.' }] },
++    { title: 'Footer', path: 'site.footer', fields: [{ k: 'name', label: 'Name' }, { k: 'tagline', label: 'Tagline' }] }
++  ] },
++  { id: 'settings', label: 'Settings & backup', icon: 'settings', goto: 'home', custom: 'settings', blocks: [
++    { title: 'Search engines and sharing', path: 'site.seo', fields: [
++      { k: 'title', label: 'Page title', hint: 'Shown in the browser tab and Google results.' },
++      { k: 'description', label: 'Page description', type: 'area', rows: 3, hint: 'Shown under the title in Google results.' }] }
++  ] }
++];
++
++// Sections the visitor can hide completely.
++const TOGGLES = [['about', 'About & experience'], ['services', 'Services'], ['process', 'Process'], ['portfolio', 'Projects'], ['contact', 'Contact']];
+diff --git a/js/admin/store.js b/js/admin/store.js
+new file mode 100644
+index 0000000..483db2f
+--- /dev/null
++++ b/js/admin/store.js
+@@ -0,0 +1,67 @@
++// Data and image storage in Supabase. One row (id = 1) holds the whole website.
++const Store = {
++  async call(path, options = {}) {
++    const headers = { apikey: SB_KEY, Authorization: 'Bearer ' + await Auth.token(), ...options.headers };
++    const r = await fetch(SB_URL + path, { ...options, headers });
++    const j = await r.json().catch(() => ({}));
++    if (r.status === 401 || r.status === 403) { const e = new Error(r.status === 401 ? 'Your session expired. Please sign in again.' : 'This account is not allowed to change the site (it needs the admin role).'); e.auth = r.status === 401; throw e; }
++    if (!r.ok) throw new Error(j.message || j.error || 'Request failed (' + r.status + ')');
++    return j;
++  },
++  // Sections missing from the published data fall back to the bundled defaults, so the editor never shows empty forms.
++  merge(bundled, data) {
++    const out = { ...bundled, ...data, site: { ...(bundled.site || {}) } };
++    const mine = data.site || {};
++    for (const k of Object.keys(mine)) {
++      const v = mine[k], b = (bundled.site || {})[k];
++      out.site[k] = (v && typeof v === 'object' && !Array.isArray(v) && b && typeof b === 'object' && !Array.isArray(b)) ? { ...b, ...v } : v;
++    }
++    if (!Array.isArray(out.items)) out.items = [];
++    if (!Array.isArray(out.categories) || !out.categories.length) out.categories = [{ id: 'all', label: 'All Work' }];
++    if (!Array.isArray(out.hidden)) out.hidden = [];
++    return out;
++  },
++  async bundled() { return fetch('../data/portfolio.json', { cache: 'no-store' }).then(r => r.json()).catch(() => ({})); },
++  async load() {
++    const rows = await this.call('/rest/v1/portfolio?id=eq.1&select=data,updated_at');
++    const bundled = await this.bundled();
++    return { data: this.merge(bundled, rows.length ? rows[0].data : bundled), updatedAt: rows.length ? rows[0].updated_at : null, firstRun: !rows.length };
++  },
++  async updatedAt() {
++    const rows = await this.call('/rest/v1/portfolio?id=eq.1&select=updated_at');
++    return rows.length ? rows[0].updated_at : null;
++  },
++  async save(data) {
++    const rows = await this.call('/rest/v1/portfolio', {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
++      body: JSON.stringify({ id: 1, data, updated_at: new Date().toISOString() })
++    });
++    return rows[0];
++  },
++  slug: s => (s || '').toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'file',
++  // Big photos are shrunk in the browser (JPEG, longest side max px) so pages stay fast.
++  async resize(file, max = 1600) {
++    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That file is not a readable image')); i.src = URL.createObjectURL(file); });
++    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
++    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
++    const x = c.getContext('2d');
++    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); // transparent PNGs get white, not black
++    x.drawImage(img, 0, 0, c.width, c.height);
++    URL.revokeObjectURL(img.src);
++    return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
++  },
++  async put(name, body, type) {
++    await this.call('/storage/v1/object/media/' + name, { method: 'POST', headers: { 'Content-Type': type }, body });
++    return SB_URL + '/storage/v1/object/public/media/' + name;
++  },
++  async uploadImage(file, max) {
++    if (!/^image\//.test(file.type)) throw new Error('Choose an image file (JPG, PNG or WebP)');
++    return this.put(Date.now() + '-' + this.slug(file.name) + '.jpg', await this.resize(file, max), 'image/jpeg');
++  },
++  async uploadPdf(file) {
++    if (file.type !== 'application/pdf') throw new Error('Choose a PDF file');
++    if (file.size > 10 * 1024 * 1024) throw new Error('The PDF is over 10 MB. Choose a smaller file.');
++    return this.put(Date.now() + '-' + this.slug(file.name) + '.pdf', file, 'application/pdf');
++  }
++};
+diff --git a/js/admin/views.js b/js/admin/views.js
+deleted file mode 100644
+index 9a99b09..0000000
+--- a/js/admin/views.js
++++ /dev/null
+@@ -1,52 +0,0 @@
+-// One page per menu item, search boxes, a live "unpublished changes" indicator and the sidebar photo.
+-document.querySelector('[data-view=profile]').appendChild(document.getElementById('profile'));
+-
+-function showView() {
+-  const links = [...document.querySelectorAll('#menu a')];
+-  const link = links.find(a => a.hash === location.hash) || links[0];
+-  const name = link.hash.slice(3);
+-  links.forEach(a => a.classList.toggle('active', a === link));
+-  document.querySelectorAll('.view').forEach(v => v.hidden = v.dataset.view !== name);
+-  document.getElementById('title').textContent = link.textContent.slice(2);
+-  scrollTo(0, 0);
+-}
+-addEventListener('hashchange', showView);
+-showView();
+-
+-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.hash = 'v-' + b.dataset.go);
+-document.getElementById('q-new').onclick = () => {
+-  if (!Store.data) return;
+-  location.hash = 'v-projects';
+-  setTimeout(() => addItem(), 50);
+-};
+-
+-document.querySelectorAll('[data-search]').forEach(input => {
+-  const box = document.getElementById(input.dataset.search);
+-  const filter = () => {
+-    const q = input.value.trim().toLowerCase();
+-    [...box.children].forEach(row => {
+-      const field = row.querySelector('textarea');
+-      row.style.display = (row.textContent + (field ? field.value : '')).toLowerCase().includes(q) ? '' : 'none';
+-    });
+-  };
+-  input.oninput = filter;
+-  new MutationObserver(filter).observe(box, { childList: true });
+-});
+-
+-// The round "K" in the sidebar becomes the profile photo.
+-function showAvatar(photo) {
+-  const logo = document.querySelector('.brand .logo');
+-  if (logo.dataset.photo === photo) return;
+-  logo.dataset.photo = photo;
+-  logo.style.cssText = photo ? `width:48px;height:48px;flex-shrink:0;border-radius:50%;background:url("${encodeURI(photo)}") center 20%/cover` : '';
+-  logo.textContent = photo ? '' : 'K';
+-}
+-
+-setInterval(() => {
+-  if (!Store.data) return;
+-  showAvatar(Store.data.photo || '');
+-  const dirty = snapshot() !== published;
+-  const state = document.getElementById('state');
+-  state.textContent = dirty ? '● Unpublished changes' : '✓ Everything is published';
+-  state.className = dirty ? 'dirty' : '';
+-}, 800);
+diff --git a/js/portfolio.js b/js/portfolio.js
+index 3fdce0b..4e1dfb4 100644
+--- a/js/portfolio.js
++++ b/js/portfolio.js
+@@ -1,13 +1,26 @@
+-// Loads live data (/api/portfolio, falling back to data/portfolio.json), applies site edits, renders filters, cards and the modal.
++// Public site. Loads the published data (/api/portfolio, falling back to data/portfolio.json),
++// renders every section from it, and listens for drafts from the admin live preview.
+ let portfolioItems = [];
++let activeFilter = 'all';
+ const grid = document.getElementById('projects-grid');
+ const modal = document.getElementById('project-modal');
+-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++const { esc, safeUrl } = window.siteHelpers;
++const isPreview = new URLSearchParams(location.search).has('preview');
+ 
+-function renderPortfolio(filter = 'all') {
+-  const items = filter === 'all' ? portfolioItems : portfolioItems.filter(i => i.category === filter);
++function cardCover(item) {
++  const cover = item.image || (item.gallery || [])[0];
++  return cover ? safeUrl(cover) : '';
++}
++
++function renderPortfolio(filter = activeFilter) {
++  activeFilter = filter;
++  const items = portfolioItems.filter(i => !i.hidden && (filter === 'all' || i.category === filter));
++  if (!items.length) {
++    grid.innerHTML = '<p class="text-sm text-slate-500 col-span-full">No projects in this category yet.</p>';
++    return;
++  }
+   grid.innerHTML = items.map(item => {
+-    const cover = item.image || (item.gallery || [])[0];
++    const cover = cardCover(item);
+     return `
+     <article onclick="openModal('${esc(item.id)}')" class="group cursor-pointer rounded-3xl bg-white border border-slate-200/90 p-5 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all flex flex-col justify-between">
+       <div>
+@@ -51,17 +64,21 @@ function videoHtml(url) {
+ function openModal(id) {
+   const item = portfolioItems.find(p => p.id === id);
+   if (!item) return;
+-  document.getElementById('modal-badge').textContent = `${item.badge} • ${item.platform}`;
++  const cat = (window.__categories || []).find(c => c.id === item.category);
++  const badge = item.badge || (cat ? cat.label.toUpperCase() : '');
++  document.getElementById('modal-badge').textContent = [badge, item.platform].filter(Boolean).join(' • ');
+   document.getElementById('modal-title').textContent = item.headline;
+   const body = document.getElementById('modal-body');
+   body.style.maxHeight = '65vh';
+   body.style.overflowY = 'auto';
++  const gallery = (item.gallery || []).map(safeUrl).filter(Boolean);
++  const cover = item.image && !gallery.includes(safeUrl(item.image)) ? [safeUrl(item.image)] : [];
+   body.innerHTML = `
+-    <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700">${esc(item.context)}</div>
+-    <p>${esc(item.overview)}</p>
++    ${item.context ? `<div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700">${esc(item.context)}</div>` : ''}
++    ${item.overview ? `<p>${esc(item.overview)}</p>` : ''}
+     ${(item.videos || []).map(videoHtml).join('')}
+-    ${(item.gallery || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" style="display:block"><img src="${esc(u)}" alt="${esc(item.headline)}" loading="lazy" class="w-full rounded-xl"></a>`).join('')}
+-    <ul class="list-disc pl-5 space-y-1.5">${(item.deliverables || []).map(d => `<li>${esc(d)}</li>`).join('')}</ul>
++    ${[...cover, ...gallery].map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" style="display:block"><img src="${esc(u)}" alt="${esc(item.headline)}" loading="lazy" class="w-full rounded-xl"></a>`).join('')}
++    ${(item.deliverables || []).length ? `<ul class="list-disc pl-5 space-y-1.5">${item.deliverables.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+     <div class="flex flex-wrap gap-1.5">${(item.tools || []).map(t => `<span class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-brand-indigo">${esc(t)}</span>`).join('')}</div>`;
+   modal.classList.remove('hidden');
+   modal.classList.add('flex');
+@@ -77,63 +94,74 @@ function closeModal() {
+ modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
+ 
+-function applySiteEdits({ texts = {}, images = {}, links = {} }) {
+-  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+-  while (walk.nextNode()) {
+-    const node = walk.currentNode, t = node.nodeValue.trim();
+-    if (own(texts, t)) node.nodeValue = node.nodeValue.replace(t, () => texts[t]);
+-  }
+-  document.querySelectorAll('img[src]').forEach(e => { const k = e.getAttribute('src'); if (own(images, k)) e.src = images[k]; });
+-  document.querySelectorAll('a[href]').forEach(e => {
+-    const k = e.getAttribute('href');
+-    if (own(links, k) && !/^\s*javascript:/i.test(links[k])) e.setAttribute('href', links[k]);
++// Profile photo, accent colour and hidden sections set in the admin panel.
++function applyProfileSettings({ photo, color, hidden = [] }) {
++  const url = /^https:\/\//.test(photo || '') ? photo : '';
++  document.querySelectorAll('.khk-av').forEach(e => {
++    e.style.backgroundImage = url ? `url("${url}")` : '';
++    if (url) e.textContent = '';
+   });
+-}
+-
+-// Profile photo, CV button, accent colour and hidden sections set in the admin panel.
+-function applyProfileSettings({ photo, cv, color, hidden = [] }) {
+-  if (/^https:\/\//.test(photo || '')) {
+-    const show = () => {
+-      document.querySelectorAll('.khk-av').forEach(e => { e.style.backgroundImage = `url("${photo}")`; e.textContent = ''; });
+-      const hero = document.getElementById('hero-photo');
+-      if (hero) { hero.hidden = false; hero.className = 'khk-photo'; hero.innerHTML = `<img src="${esc(photo)}" alt="Md. Kamrul Hasan Khan">`; }
+-    };
+-    show();
+-    setTimeout(show, 1500); // the page's own photo script may run after us
+-  }
+-  // When a CV is uploaded, the hero's second button becomes the CV download (it replaces "Let's talk").
+-  // With no CV, "Let's talk" stays as it is.
+-  const cta = document.querySelector('.khk-cta');
+-  if (cta && /^https:\/\//.test(cv || '')) {
+-    cta.querySelector('a.g')?.remove();
+-    cta.insertAdjacentHTML('beforeend', `<a class="g" href="${esc(cv)}" target="_blank" rel="noopener">⬇ Download CV</a>`);
++  const hero = document.getElementById('hero-photo');
++  if (hero) {
++    hero.hidden = !url;
++    hero.className = 'khk-photo';
++    hero.innerHTML = url ? `<img src="${esc(url)}" alt="Md. Kamrul Hasan Khan">` : '';
+   }
+-  if (/^#[0-9a-f]{6}$/i.test(color || '')) {
+-    const style = document.createElement('style');
+-    style.textContent = `.text-brand-indigo,.khk-copy h1 em,.khk-stat b{color:${color}!important}.bg-brand-indigo,.khk-cta .p,.khk-chip{background:${color}!important}.khk-frame{border-color:${color}}`;
+-    document.head.appendChild(style);
+-  }
+-  hidden.filter(id => /^[a-z]+$/.test(id)).forEach(id => document.querySelectorAll(`section#${id}, a[href="#${id}"]`).forEach(e => e.style.setProperty('display', 'none', 'important')));
++  let style = document.getElementById('site-theme');
++  if (!style) { style = document.createElement('style'); style.id = 'site-theme'; document.head.appendChild(style); }
++  const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '';
++  style.textContent = (c ? `.text-brand-indigo,.khk-copy h1 em,.khk-stat b{color:${c}!important}.bg-brand-indigo,.khk-cta .p,.khk-chip{background:${c}!important}.khk-frame{border-color:${c}}` : '')
++    + hidden.filter(id => /^[a-z]+$/.test(id)).map(id => `section#${id},a[href="#${id}"]{display:none!important}`).join('');
+ }
+ 
+ function renderFilters(categories) {
+-  document.getElementById('filter-bar').innerHTML = categories.map(c => `<button data-filter="${esc(c.id)}" class="filter-btn px-4 py-2 rounded-full text-xs font-semibold transition-colors ${c.id === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:text-brand-indigo'}">${esc(c.label)}</button>`).join('');
++  const cats = (categories && categories.length ? categories : [{ id: 'all', label: 'All Work' }]);
++  window.__categories = cats;
++  if (!cats.some(c => c.id === activeFilter)) activeFilter = 'all';
++  document.getElementById('filter-bar').innerHTML = cats.map(c => `<button data-filter="${esc(c.id)}" class="filter-btn px-4 py-2 rounded-full text-xs font-semibold transition-colors ${c.id === activeFilter ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:text-brand-indigo'}">${esc(c.label)}</button>`).join('');
+   document.querySelectorAll('.filter-btn').forEach(btn => btn.addEventListener('click', () => setActiveFilter(btn.dataset.filter)));
+ }
+ 
++// Fill any section the published data does not have yet from the bundled defaults.
++function withDefaults(data, bundled) {
++  const out = { ...bundled, ...data, site: { ...(bundled.site || {}) } };
++  const mine = data.site || {};
++  for (const k of Object.keys(mine)) {
++    const v = mine[k], b = (bundled.site || {})[k];
++    out.site[k] = (v && typeof v === 'object' && !Array.isArray(v) && b && typeof b === 'object' && !Array.isArray(b)) ? { ...b, ...v } : v;
++  }
++  if (!Array.isArray(out.items)) out.items = bundled.items || [];
++  if (!Array.isArray(out.categories) || !out.categories.length) out.categories = bundled.categories || [{ id: 'all', label: 'All Work' }];
++  return out;
++}
++
++function renderAll(data) {
++  portfolioItems = data.items || [];
++  renderSite(data);
++  applyProfileSettings(data);
++  renderFilters(data.categories);
++  renderPortfolio(activeFilter);
++}
++
+ async function initPortfolio() {
+   try {
+-    let res = await fetch('/api/portfolio', { cache: 'no-store' }).catch(() => null);
+-    if (!res || !res.ok) res = await fetch('data/portfolio.json', { cache: 'no-cache' });
+-    const data = await res.json();
+-    applySiteEdits(data);
+-    applyProfileSettings(data);
+-    portfolioItems = data.items;
+-    renderFilters(data.categories);
+-    renderPortfolio('all');
++    const bundled = await fetch('data/portfolio.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({}));
++    let live = null;
++    try { const r = await fetch('/api/portfolio', { cache: 'no-store' }); if (r.ok) live = await r.json(); } catch (e) { /* offline or local file */ }
++    renderAll(withDefaults(live || bundled, bundled));
+   } catch (err) {
+-    grid.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Portfolio could not be loaded. Please open the site through a web server.</p>';
++    console.error(err);
++    grid.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Portfolio could not be loaded. Please try again in a moment.</p>';
+   }
+ }
+-initPortfolio();
++
++// Admin live preview: the admin sends its unsaved draft and this page redraws instantly.
++if (isPreview) {
++  window.addEventListener('message', e => {
++    if (e.origin !== location.origin || !e.data) return;
++    if (e.data.type === 'khk-draft') { const y = scrollY; renderAll(e.data.data); scrollTo(0, y); }
++    if (e.data.type === 'khk-goto') document.getElementById(e.data.id)?.scrollIntoView({ behavior: 'smooth' });
++  });
++}
++
++initPortfolio().then(() => { if (isPreview && parent !== window) parent.postMessage({ type: 'khk-ready' }, location.origin); });
+diff --git a/js/site.js b/js/site.js
+new file mode 100644
+index 0000000..c547a0f
+--- /dev/null
++++ b/js/site.js
+@@ -0,0 +1,205 @@
++// Renders every editable part of the page from the portfolio data (data.site).
++// The same function is used by the live site and by the admin live preview, so what you see in the editor is what visitors get.
++(function () {
++  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++  // **bold** inside a text field becomes bold on the site.
++  const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong class="text-slate-900 font-semibold">$1</strong>');
++  const safeUrl = u => {
++    u = String(u || '').trim();
++    if (/^(https?:\/\/|mailto:|tel:|#|\/|\.\/)/i.test(u)) return u;
++    if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(u)) return ''; // javascript:, data: and other schemes are refused
++    return u ? 'https://' + u : '';
++  };
++  const list = v => Array.isArray(v) ? v : [];
++  const $ = s => document.querySelector(s);
++
++  const ICONS = ["<path d=\"M12 19l7-7 3 3-7 7-3-3z\"></path><path d=\"M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z\"></path><circle cx=\"11\" cy=\"11\" r=\"2\"></circle>", "<rect height=\"18\" rx=\"3\" width=\"18\" x=\"3\" y=\"3\"></rect><circle cx=\"8.5\" cy=\"8.5\" r=\"1.5\"></circle><polyline points=\"21 15 16 10 5 21\"></polyline>", "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"></path><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"></path>", "<polygon points=\"23 7 16 12 23 17 23 7\"></polygon><rect height=\"14\" rx=\"2\" width=\"15\" x=\"1\" y=\"5\"></rect>", "<rect height=\"18\" rx=\"2\" width=\"18\" x=\"3\" y=\"3\"></rect><path d=\"M3 9h18\"></path><path d=\"M9 21V9\"></path>", "<path d=\"M22 10v6M2 10l10-5 10 5-10 5z\"></path><path d=\"M6 12v5c3 3 9 3 12 0v-5\"></path>"];
++  const PALETTES = [
++    { box: 'bg-indigo-50 text-brand-indigo group-hover:bg-brand-indigo group-hover:text-white', num: 'group-hover:text-indigo-200' },
++    { box: 'bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white', num: 'group-hover:text-rose-200' },
++    { box: 'bg-violet-50 text-brand-violet group-hover:bg-brand-violet group-hover:text-white', num: 'group-hover:text-violet-200' },
++    { box: 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white', num: 'group-hover:text-blue-200' },
++    { box: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white', num: 'group-hover:text-emerald-200' },
++    { box: 'bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white', num: 'group-hover:text-amber-200' }
++  ];
++  const STEP_COLORS = ['bg-brand-indigo', 'bg-brand-violet', 'bg-rose-500', 'bg-emerald-600'];
++  const STAT_COLORS = ['text-brand-indigo', 'text-slate-900', 'text-emerald-600', 'text-amber-600'];
++  const ROLE_BADGES = [
++    { badge: 'bg-indigo-100 text-brand-indigo', co: 'text-brand-indigo' },
++    { badge: 'bg-emerald-100 text-emerald-700', co: 'text-emerald-700' },
++    { badge: 'bg-amber-100 text-amber-700', co: 'text-amber-700' },
++    { badge: 'bg-violet-100 text-brand-violet', co: 'text-brand-violet' }
++  ];
++  const TAG = 'inline-block px-3 py-1 rounded-full bg-indigo-50 text-brand-indigo text-xs font-bold uppercase tracking-wider mb-3';
++  const H2 = 'font-display font-extrabold text-3xl sm:text-4xl tracking-tight text-slate-900';
++  const set = (el, html) => { if (el) el.innerHTML = html; };
++  const text = (el, t) => { if (el && t != null) el.textContent = t; };
++
++  function header(s) {
++    const h = s.header || {};
++    text($('[data-slot="brand"]'), h.brand);
++    document.querySelectorAll('.khk-av').forEach(e => { if (!e.style.backgroundImage) e.textContent = h.initials || ''; });
++    text($('[data-slot="cta"]'), h.button);
++  }
++
++  function hero(s, d) {
++    const h = s.hero || {}, c = s.contact || {};
++    const stats = list(h.stats).map((x, i) => `<div class="khk-stat s${i + 1}"><b>${esc(x.value)}</b>${esc(x.label)}</div>`).join('');
++    const cvOk = /^https:\/\//.test(d.cv || '');
++    const second = cvOk
++      ? `<a class="g" href="${esc(d.cv)}" target="_blank" rel="noopener">⬇ Download CV</a>`
++      : `<a class="g" href="#contact">${esc(h.secondaryButton)}</a>`;
++    const phoneLink = safeUrl('tel:' + (c.phoneLink || c.phone || '').replace(/[^+\d]/g, ''));
++    set($('#home'), `<div class="khk-wrap">
++      <div class="khk-copy">
++        ${h.badge ? `<span class="khk-pill"><i></i>${esc(h.badge)}</span>` : ''}
++        <h1>${esc(h.greeting)} <em>${esc(h.name)}</em><br>${esc(h.intro)}<br><span>${esc(h.role)}</span></h1>
++        <p class="khk-sub">${esc(h.description)}${h.subline ? `<br>${esc(h.subline).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}` : ''}</p>
++        <div class="khk-cta"><a class="p" href="#portfolio">${esc(h.primaryButton)}</a>${second}</div>
++        <div class="khk-info">${c.phone ? `<a href="${esc(phoneLink)}">${esc(c.phone)}</a>` : ''}${c.email ? `<button type="button" onclick="copyEmail()">${esc(c.email)}</button>` : ''}${h.location ? `<span>${esc(h.location)}</span>` : ''}</div>
++        ${list(h.tools).length ? `<p class="khk-tools-h">${esc(h.toolsHeading)}</p><div class="khk-tools">${list(h.tools).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
++      </div>
++      <div class="khk-frameWrap">
++        <div class="khk-frame"><div id="hero-photo" class="khk-photo" hidden></div></div>
++        ${stats}
++      </div>
++    </div>`);
++  }
++
++  function about(s) {
++    const a = s.about || {}, e = s.education || {};
++    const roles = list(s.experience).map((r, i) => {
++      const p = ROLE_BADGES[i % ROLE_BADGES.length];
++      return `<div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-brand-indigo/40 transition-colors">
++        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
++          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${p.badge}">${esc(r.date)}</span>
++          <span class="text-xs font-semibold text-slate-500">${esc(r.place)}</span>
++        </div>
++        <h3 class="font-display font-bold text-lg text-slate-900">${esc(r.title)}</h3>
++        <p class="text-sm font-semibold ${p.co} mb-2">${esc(r.company)}</p>
++        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${esc(r.details)}</p>
++      </div>`;
++    }).join('');
++    const edu = (e.degree || e.label) ? `<div class="p-6 rounded-2xl bg-gradient-to-br from-indigo-50/80 to-violet-50/60 border border-indigo-100">
++        <div class="flex items-center justify-between gap-2 mb-1">
++          <span class="text-xs font-bold uppercase tracking-wider text-brand-indigo">${esc(e.label)}</span>
++          <span class="text-xs font-semibold text-slate-600">${esc(e.score)}</span>
++        </div>
++        <h3 class="font-display font-bold text-base text-slate-900">${esc(e.degree)}</h3>
++        <p class="text-xs text-slate-600 mt-0.5">${esc(e.details)}</p>
++        ${list(e.badges).length ? `<div class="mt-3 pt-3 border-t border-indigo-200/60 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">${list(e.badges).map(b => `<span class="px-2.5 py-1 rounded-lg bg-white/90 border border-indigo-100">${esc(b)}</span>`).join('')}</div>` : ''}
++      </div>` : '';
++    set($('#about .reveal'), `
++      <div class="lg:col-span-6 space-y-6">
++        <div>
++          <span class="${TAG}">${esc(a.tag)}</span>
++          <h2 class="${H2}">${esc(a.heading)}</h2>
++        </div>
++        ${list(a.paragraphs).map(p => `<p class="text-slate-600 leading-relaxed text-base">${rich(p)}</p>`).join('')}
++        <div class="flex flex-wrap gap-2 pt-1">${list(a.skills).map(k => `<span class="px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold">${esc(k)}</span>`).join('')}</div>
++        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-2">${list(a.stats).map((x, i) => `<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
++          <div class="font-display font-extrabold text-2xl ${STAT_COLORS[i % STAT_COLORS.length]}">${esc(x.value)}</div>
++          <div class="text-xs font-medium text-slate-600 mt-0.5">${esc(x.label)}</div></div>`).join('')}</div>
++      </div>
++      <div class="lg:col-span-6 space-y-4">${roles}${edu}</div>`);
++  }
++
++  function services(s) {
++    const v = s.services || {};
++    set($('#services .max-w-6xl'), `
++      <div class="reveal visible text-center max-w-2xl mx-auto mb-14">
++        <span class="${TAG}">${esc(v.tag)}</span>
++        <h2 class="${H2}">${esc(v.heading)}</h2>
++        ${v.intro ? `<p class="text-slate-600 text-sm sm:text-base mt-3">${esc(v.intro)}</p>` : ''}
++      </div>
++      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">${list(v.items).map((x, i) => {
++        const p = PALETTES[i % PALETTES.length];
++        return `<div class="reveal visible group rounded-3xl bg-white border border-slate-200/90 p-7 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all flex flex-col justify-between">
++          <div>
++            <div class="flex items-center justify-between mb-6">
++              <div class="w-12 h-12 rounded-2xl ${p.box} flex items-center justify-center transition-colors">
++                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[i % ICONS.length]}</svg>
++              </div>
++              <span class="font-display font-extrabold text-2xl text-slate-200 ${p.num} transition-colors">${String(i + 1).padStart(2, '0')}</span>
++            </div>
++            <h3 class="font-display font-bold text-xl text-slate-900 mb-2.5">${esc(x.title)}</h3>
++            <p class="text-sm text-slate-600 leading-relaxed mb-6">${esc(x.description)}</p>
++          </div>
++          <a href="#portfolio" data-filter-link="${esc(x.category || 'all')}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-indigo group-hover:gap-2.5 transition-all"><span>See my work</span><span aria-hidden="true">→</span></a>
++        </div>`;
++      }).join('')}</div>`);
++    document.querySelectorAll('[data-filter-link]').forEach(a => a.addEventListener('click', () => window.filterFromService && filterFromService(a.dataset.filterLink)));
++  }
++
++  function process(s) {
++    const v = s.process || {};
++    set($('#process .max-w-6xl'), `
++      <div class="reveal visible text-center max-w-2xl mx-auto mb-14">
++        <span class="${TAG}">${esc(v.tag)}</span>
++        <h2 class="${H2}">${esc(v.heading)}</h2>
++        ${v.intro ? `<p class="text-slate-600 text-sm sm:text-base mt-3">${esc(v.intro)}</p>` : ''}
++      </div>
++      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">${list(v.steps).map((x, i) => `<div class="reveal visible rounded-3xl bg-slate-50 border border-slate-200/80 p-6 relative">
++        <div class="w-10 h-10 rounded-full ${STEP_COLORS[i % STEP_COLORS.length]} text-white font-display font-extrabold text-sm flex items-center justify-center mb-5 shadow-sm">${String(i + 1).padStart(2, '0')}</div>
++        <h3 class="font-display font-bold text-lg text-slate-900 mb-2">${esc(x.title)}</h3>
++        <p class="text-sm text-slate-600 leading-relaxed">${esc(x.description)}</p></div>`).join('')}</div>`);
++  }
++
++  function portfolioHead(s) {
++    const v = s.portfolio || {};
++    text($('#portfolio span.inline-block'), v.tag);
++    text($('#portfolio h2'), v.heading);
++  }
++
++  function contact(s) {
++    const c = s.contact || {};
++    window.SITE_EMAIL = c.email || '';
++    const row = (tag, href, color, icon, label, value, extra = '') => `<${tag} ${href} class="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-brand-indigo/40 transition-colors ${tag === 'button' ? 'w-full text-left' : ''}" ${extra}>
++      <div class="w-11 h-11 rounded-xl ${color} flex items-center justify-center shrink-0"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icon}</svg></div>
++      <div><div class="text-xs font-semibold text-slate-500">${esc(label)}</div><div class="font-display font-bold text-sm sm:text-base text-slate-900">${esc(value)}</div></div></${tag}>`;
++    const ICON = {
++      phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"></path>',
++      mail: '<rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>',
++      link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>',
++      pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle>'
++    };
++    const phoneHref = 'tel:' + (c.phoneLink || c.phone || '').replace(/[^+\d]/g, '');
++    const rows = [
++      c.phone && row('a', `href="${esc(phoneHref)}"`, 'bg-indigo-100 text-brand-indigo', ICON.phone, 'Phone / WhatsApp', c.phone),
++      c.email && row('button', 'type="button" onclick="copyEmail()"', 'bg-emerald-100 text-emerald-700', ICON.mail, 'Email Address (Click to copy)', c.email),
++      c.linkedin && row('a', `href="${esc(safeUrl(c.linkedin))}"`, 'bg-blue-100 text-blue-700', ICON.link, 'LinkedIn Profile', c.linkedinLabel || c.linkedin, 'target="_blank" rel="noopener noreferrer"'),
++      c.address && row('div', '', 'bg-amber-100 text-amber-700', ICON.pin, 'Studio & Office Location', c.address)
++    ].filter(Boolean).join('');
++    set($('#contact .lg\\:col-span-5'), `<div>
++        <span class="${TAG}">${esc(c.tag)}</span>
++        <h2 class="${H2}">${esc(c.heading)}</h2>
++        <p class="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">${esc(c.intro)}</p>
++      </div><div class="space-y-4 pt-2">${rows}</div>`);
++    const wa = $('.khk-wa');
++    if (wa) { const n = String(c.whatsapp || '').replace(/\D/g, ''); wa.hidden = !n; if (n) wa.href = 'https://wa.me/' + n; }
++  }
++
++  function footer(s) {
++    const f = s.footer || {};
++    set($('footer .max-w-6xl'), `<p>© <span id="year">${new Date().getFullYear()}</span> ${esc(f.name)}. All rights reserved.</p><p>${esc(f.tagline)}</p>`);
++  }
++
++  function seo(s) {
++    const o = s.seo || {};
++    if (o.title) document.title = o.title;
++    const m = document.querySelector('meta[name="description"]');
++    if (m && o.description) m.setAttribute('content', o.description);
++    const og = document.querySelector('meta[property="og:title"]');
++    if (og && o.title) og.setAttribute('content', o.title);
++    const od = document.querySelector('meta[property="og:description"]');
++    if (od && o.description) od.setAttribute('content', o.description);
++  }
++
++  window.renderSite = function (d) {
++    const s = d.site || {};
++    [seo, header, hero, about, services, process, portfolioHead, contact, footer].forEach(fn => {
++      try { fn(s, d); } catch (err) { console.error('render', fn.name, err); }
++    });
++  };
++  window.siteHelpers = { esc, safeUrl };
++})();
+diff --git a/login/index.html b/login/index.html
+index 1c02c25..78e7260 100644
+--- a/login/index.html
++++ b/login/index.html
+@@ -1,21 +1,29 @@
+ <!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<title>Admin Login</title><link rel="stylesheet" href="../admin/admin.css"><meta name="robots" content="noindex"></head>
+-<body class="login-page"><div class="login-card">
+-<div class="logo">K</div><h1>Welcome back</h1><p class="sub">Sign in to manage your portfolio</p>
+-<label for="e">Email</label><input id="e" type="email" placeholder="Enter email" autocomplete="username">
+-<label for="p">Password</label><input id="p" type="password" placeholder="Enter password" autocomplete="current-password">
+-<p id="err" class="err"></p>
+-<button id="go" class="block">Sign in</button>
+-</div>
++<html lang="en"><head><meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Admin sign in</title><meta name="robots" content="noindex,nofollow">
++<link rel="stylesheet" href="../admin/admin.css"></head>
++<body class="login-page">
++<form class="login-card" id="f" novalidate>
++  <div class="logo">K</div>
++  <h1>Welcome back</h1>
++  <p class="sub">Sign in to manage your portfolio website.</p>
++  <label for="e">Email</label><input id="e" type="email" autocomplete="username" required autofocus>
++  <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
++  <p id="err" class="err" role="alert"></p>
++  <button id="go" class="btn" type="submit">Sign in</button>
++</form>
++<script src="../js/admin/config.js"></script>
+ <script src="../js/admin/auth.js"></script>
+ <script>
+ if (Auth.get()) location.replace('../admin/');
+ const $ = id => document.getElementById(id);
+-async function login() {
+-  $('err').textContent = ''; $('go').disabled = true;
+-  try { if (!$('e').value || !$('p').value) throw new Error('Enter your email and password'); await Auth.login($('e').value.trim(), $('p').value); location.replace('../admin/'); }
+-  catch (e) { $('err').textContent = e.message; $('go').disabled = false; }
+-}
+-$('go').onclick = login; document.addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
++$('f').addEventListener('submit', async ev => {
++  ev.preventDefault();
++  $('err').textContent = '';
++  if (!$('e').value.trim() || !$('p').value) { $('err').textContent = 'Enter your email and password.'; return; }
++  $('go').disabled = true; $('go').textContent = 'Signing in…';
++  try { await Auth.login($('e').value.trim(), $('p').value); location.replace('../admin/'); }
++  catch (e) { $('err').textContent = /invalid login/i.test(e.message) ? 'Wrong email or password.' : e.message; $('go').disabled = false; $('go').textContent = 'Sign in'; }
++});
+ </script></body></html>
+diff --git a/package.json b/package.json
+index 55c9ecd..5363786 100644
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,5 @@
+ {
+   "name": "kamrul-hasan-portfolio",
+   "private": true,
+-  "dependencies": { "@vercel/blob": "^1.0.0" }
++  "description": "Portfolio website with a Supabase-backed admin panel"
+ }
+diff --git a/supabase/setup.sql b/supabase/setup.sql
+new file mode 100644
+index 0000000..f9870bb
+--- /dev/null
++++ b/supabase/setup.sql
+@@ -0,0 +1,37 @@
++-- Run once in Supabase: Dashboard > SQL Editor > New query > paste > Run. Safe to run again.
++
++-- 1. The single row that holds the whole website's content.
++create table if not exists public.portfolio (
++  id         int primary key,
++  data       jsonb not null default '{}'::jsonb,
++  updated_at timestamptz not null default now()
++);
++alter table public.portfolio enable row level security;
++
++drop policy if exists "portfolio public read"  on public.portfolio;
++drop policy if exists "portfolio admin insert" on public.portfolio;
++drop policy if exists "portfolio admin update" on public.portfolio;
++
++create policy "portfolio public read"  on public.portfolio for select using (true);
++create policy "portfolio admin insert" on public.portfolio for insert to authenticated
++  with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
++create policy "portfolio admin update" on public.portfolio for update to authenticated
++  using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
++  with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
++
++-- 2. Public bucket for photos, project images and the CV.
++insert into storage.buckets (id, name, public) values ('media', 'media', true)
++  on conflict (id) do update set public = true;
++
++drop policy if exists "media public read"  on storage.objects;
++drop policy if exists "media admin upload" on storage.objects;
++drop policy if exists "media admin delete" on storage.objects;
++
++create policy "media public read"  on storage.objects for select using (bucket_id = 'media');
++create policy "media admin upload" on storage.objects for insert to authenticated
++  with check (bucket_id = 'media' and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
++create policy "media admin delete" on storage.objects for delete to authenticated
++  using (bucket_id = 'media' and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
++
++-- 3. Make your login an admin (replace the email with the one you sign in with):
++-- update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}' where email = 'you@example.com';
+-- 
+2.43.0
+
