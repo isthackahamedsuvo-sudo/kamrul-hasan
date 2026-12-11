@@ -3,6 +3,7 @@
 <title>Admin Login</title><link rel="stylesheet" href="../admin/admin.css"><meta name="robots" content="noindex"></head>
 <body class="login-page"><div class="login-card">
 <div class="logo">K</div><h1>Welcome back</h1><p class="sub">Sign in to manage your portfolio</p>
+<label for="e">Email</label><input id="e" type="email" placeholder="Enter email" autocomplete="username">
 <label for="p">Password</label><input id="p" type="password" placeholder="Enter password" autocomplete="current-password">
 <p id="err" class="err"></p>
 <button id="go" class="block">Sign in</button>
@@ -13,7 +14,7 @@ if (Auth.get()) location.replace('../admin/');
 const $ = id => document.getElementById(id);
 async function login() {
   $('err').textContent = ''; $('go').disabled = true;
-  try { if (!$('p').value) throw new Error('Enter your password'); await Auth.login($('p').value); location.replace('../admin/'); }
+  try { if (!$('e').value || !$('p').value) throw new Error('Enter your email and password'); await Auth.login($('e').value.trim(), $('p').value); location.replace('../admin/'); }
   catch (e) { $('err').textContent = e.message; $('go').disabled = false; }
 }
 $('go').onclick = login; document.addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
